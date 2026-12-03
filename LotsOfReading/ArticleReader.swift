@@ -68,7 +68,7 @@ struct ArticleReader: View {
                             Button("Text & reading", systemImage: "textformat.size") { textSettings = true }
                             Button("Tags", systemImage: "tag") { showTags = true }
                             Button("Open original", systemImage: "safari") { website = true }.disabled(WebContent.validURL(article.url) == nil)
-                        } label: { Image(systemName: "ellipsis.circle").foregroundStyle(.blue) }.accessibilityLabel("Article options")
+                        } label: { Image(systemName: "ellipsis.circle").foregroundStyle(.tint) }.accessibilityLabel("Article options")
                     }
                 }
                 .task(id: id) {
@@ -176,6 +176,7 @@ struct ReaderHTML: UIViewRepresentable {
     let html: String
     let fontSize: Double
     @AppStorage("appTheme") private var theme = AppTheme.classic.rawValue
+    @AppStorage("accentColorHex") private var accent = AppAccent.defaultHex
     let dark: Bool
     var serif = false
     var initialProgress = 0.0
@@ -202,7 +203,8 @@ struct ReaderHTML: UIViewRepresentable {
             view.scrollView.contentInset.bottom = bottomInset
             view.scrollView.verticalScrollIndicatorInsets.bottom = bottomInset
         }
-        let key = "\(article.id)-\(html.hashValue)-\(fontSize)-\(dark)-\(serif)-\(theme)"
+        let accentHex = AppAccent.normalizedHex(accent)
+        let key = "\(article.id)-\(html.hashValue)-\(fontSize)-\(dark)-\(serif)-\(theme)-\(accentHex)"
         guard context.coordinator.key != key else { return }
         context.coordinator.restore = context.coordinator.key.isEmpty ? initialProgress : progress
         context.coordinator.key = key; context.coordinator.loading = true
@@ -211,7 +213,7 @@ struct ReaderHTML: UIViewRepresentable {
         let title = escape(article.headline)
         let byline = escape([article.author, article.pubDate == nil ? nil : article.date.formatted(date: .abbreviated, time: .shortened)].compactMap { $0 }.joined(separator: " · "))
         let document = """
-        <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: lor-image: data:; style-src 'unsafe-inline'; font-src 'none'; form-action 'none'; base-uri 'none'"><style>:root{color-scheme:\(dark ? "dark" : "light")}body{font-family:\(serif ? "Georgia,serif" : "-apple-system,system-ui");font-size:\(fontSize)px;line-height:1.65;color:\(palette.textHex);background:\(palette.backgroundHex);margin:24px auto;padding:0 24px;max-width:700px;overflow-wrap:anywhere}h1{font-size:1.7em;line-height:1.2;letter-spacing:-.025em}header p{font-size:13px;color:\(palette.secondaryHex);margin-bottom:32px}img{max-width:100%;height:auto;border-radius:8px}a{color:\(palette.accentHex)}pre{overflow:auto}blockquote{border-left:3px solid \(palette.accentHex);margin-left:0;padding-left:18px;color:\(palette.secondaryHex)}table{max-width:100%;display:block;overflow:auto}\((AppTheme(rawValue: theme) ?? .classic).design.css)\(serif ? "body{font-family:Georgia,serif}" : "")</style></head><body><header><h1>\(title)</h1><p>\(byline)</p></header><main>\(html)</main></body></html>
+        <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: lor-image: data:; style-src 'unsafe-inline'; font-src 'none'; form-action 'none'; base-uri 'none'"><style>:root{color-scheme:\(dark ? "dark" : "light")}body{font-family:\(serif ? "Georgia,serif" : "-apple-system,system-ui");font-size:\(fontSize)px;line-height:1.65;color:\(palette.textHex);background:\(palette.backgroundHex);margin:24px auto;padding:0 24px;max-width:700px;overflow-wrap:anywhere}h1{font-size:1.7em;line-height:1.2;letter-spacing:-.025em}header p{font-size:13px;color:\(palette.secondaryHex);margin-bottom:32px}img{max-width:100%;height:auto;border-radius:8px}a{color:\(accentHex)}pre{overflow:auto}blockquote{border-left:3px solid \(accentHex);margin-left:0;padding-left:18px;color:\(palette.secondaryHex)}table{max-width:100%;display:block;overflow:auto}\((AppTheme(rawValue: theme) ?? .classic).design.css)\(serif ? "body{font-family:Georgia,serif}" : "")</style></head><body><header><h1>\(title)</h1><p>\(byline)</p></header><main>\(html)</main></body></html>
         """
         context.coordinator.baseURL = WebContent.validURL(article.url)
         view.loadHTMLString(document, baseURL: context.coordinator.baseURL)

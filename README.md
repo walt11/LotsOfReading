@@ -15,7 +15,8 @@ The server connection requires HTTPS with a trusted certificate. Credentials use
 ## Reading and settings
 
 - Unread-first reading with All, Today, Starred, feed, and folder views; thumbnails and feed favicons.
-- Five list layouts and exactly five full themes: Light, Dark, Paper, Slate, Editorial.
+- Five list layouts and exactly five full themes: Light, Dark, Paper, Slate, Editorial. Theme changes update open settings immediately.
+- A custom accent color picker, quick color choices, and reset to blue. Your accent applies to controls, unread markers, feed placeholders, and article links, and is saved independently of the theme.
 - Search at the top right; mark-read and options at the bottom right. Immediate bulk-read with a six-second Undo banner.
 - Selection-based bulk-read, mark above/below an article, and mark before a chosen date.
 - Full-article extraction on the device using Mozilla Readability and libxml2. Per-feed choice of feed text, full article, or original website.
@@ -23,7 +24,7 @@ The server connection requires HTTPS with a trusted certificate. Credentials use
 - Read later, external saved webpages, and article tags.
 - Article options at the top right; star, read/unread, save, and share at the bottom.
 - Must Read, Short reads, editable saved searches, keyword/author mute filters, and duplicate URL grouping. Hidden items can be revealed without changing server read status.
-- Settings organized into account management, theme, article list, reading, subscriptions/OPML, searches/filters, sync/offline, and notifications.
+- Settings organized into account management, theme, accent color, article list, reading, subscriptions/OPML, searches/filters, sync/offline, and notifications.
 
 ## Subscriptions and accounts
 

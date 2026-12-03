@@ -6,6 +6,7 @@ struct SettingsView: View {
     @EnvironmentObject private var store: NewsStore
     @Environment(\.dismiss) private var dismiss
     @AppStorage("appTheme") private var theme = AppTheme.classic.rawValue
+    @AppStorage("accentColorHex") private var accent = AppAccent.defaultHex
     var body: some View {
         NavigationStack {
             List {
@@ -22,6 +23,7 @@ struct SettingsView: View {
                 }.themedRows()
                 Section("Make it yours") {
                     NavigationLink { ThemeChooser() } label: { SettingLabel("App theme", icon: "paintpalette", detail: (AppTheme(rawValue: theme) ?? .classic).title) }.accessibilityIdentifier("App theme")
+                    NavigationLink { AccentColorSettingsView() } label: { SettingLabel("Accent color", icon: "paintbrush.pointed", detail: AppAccent.name(accent)) }.accessibilityIdentifier("Accent color")
                     NavigationLink { AppearanceSettingsView() } label: { SettingLabel("Article list", icon: "list.bullet.rectangle") }
                     NavigationLink { ReadingSettingsView() } label: { SettingLabel("Reading", icon: "book") }
                 }.themedRows()

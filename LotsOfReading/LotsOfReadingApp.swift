@@ -4,6 +4,7 @@ import SwiftUI
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var store = NewsStore()
     @AppStorage("appTheme") private var theme = AppTheme.classic.rawValue
+    @AppStorage("accentColorHex") private var accent = AppAccent.defaultHex
     init() { ArticleLayout.migrate(); AppTheme.migrate() }
     var body: some Scene {
         WindowGroup {
@@ -14,7 +15,7 @@ import SwiftUI
             .id(store.contextID)
             .task { AppDelegate.store = store; await store.consumeSharedRequests(); AppDelegate.schedule() }
             .onOpenURL { store.handleURL($0) }
-            .tint(.blue)
+            .tint(AppAccent.color(accent))
             .preferredColorScheme((AppTheme(rawValue: theme) ?? .classic).colorScheme)
         }
     }
@@ -113,8 +114,8 @@ struct LibraryView: View {
             .themedScreen()
             .navigationTitle("News")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { settings = true } label: { Image(systemName: "gearshape").foregroundStyle(.blue) }.accessibilityLabel("Settings") }
-                ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Image(systemName: "plus").foregroundStyle(.blue) }.accessibilityLabel("Add subscription").disabled(store.demo) }
+                ToolbarItem(placement: .topBarLeading) { Button { settings = true } label: { Image(systemName: "gearshape").foregroundStyle(.tint) }.accessibilityLabel("Settings") }
+                ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Image(systemName: "plus").foregroundStyle(.tint) }.accessibilityLabel("Add subscription").disabled(store.demo) }
             }
         } detail: { ArticleList(selection: selection ?? .unread) }
         .sheet(isPresented: $settings) { SettingsView() }
@@ -145,6 +146,7 @@ struct LibraryView: View {
 }
 struct ArticleList: View {
     @EnvironmentObject private var store: NewsStore
+    @AppStorage("accentColorHex") private var accent = AppAccent.defaultHex
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let selection: NewsSelection
     @AppStorage("appTheme") private var designRaw = AppTheme.classic.rawValue
@@ -262,7 +264,7 @@ struct ArticleList: View {
                                 Button("Mark below read") { if let index = articles.firstIndex(where: { $0.id == article.id }) { markRead(Array(articles.dropFirst(index + 1))) } }
                                 if let url = article.url.flatMap(URL.init(string:)), ["http", "https"].contains(url.scheme ?? "") { ShareLink(item: url); Link("Open original", destination: url) }
                             }
-                            .swipeActions(edge: .leading) { Button { store.change(article, kind: .read, value: article.unread) } label: { Label(article.unread ? "Read" : "Unread", systemImage: article.unread ? "envelope.open" : "envelope.badge") }.tint(.blue) }
+                            .swipeActions(edge: .leading) { Button { store.change(article, kind: .read, value: article.unread) } label: { Label(article.unread ? "Read" : "Unread", systemImage: article.unread ? "envelope.open" : "envelope.badge") }.tint(AppAccent.color(accent)) }
                             .swipeActions(edge: .trailing) { Button { store.change(article, kind: .star, value: !article.starred) } label: { Label(article.starred ? "Unstar" : "Star", systemImage: article.starred ? "star.slash" : "star") }.tint(.orange) }
                     }
                 }.listStyle(.plain).themedScreen()
@@ -472,7 +474,7 @@ struct ArticleRow: View {
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline) {
-                    if article.unread { Circle().fill(palette.accent).frame(width: 6, height: 6).accessibilityLabel("Unread") }
+                    if article.unread { Circle().fill(.tint).frame(width: 6, height: 6).accessibilityLabel("Unread") }
                     FeedIcon(feed: feed, size: 22).alignmentGuide(.firstTextBaseline) { $0[.bottom] - 2 }
                     Text(feed?.title ?? (article.feedId < 0 ? "Saved webpage" : "Feed")).fixedSize(horizontal: false, vertical: true)
                 }
@@ -483,7 +485,7 @@ struct ArticleRow: View {
             }.font(.caption).foregroundStyle(palette.secondary)
         } else {
             HStack(spacing: 5) {
-                if article.unread { Circle().fill(palette.accent).frame(width: 6, height: 6).accessibilityLabel("Unread") }
+                if article.unread { Circle().fill(.tint).frame(width: 6, height: 6).accessibilityLabel("Unread") }
                 FeedIcon(feed: feed, size: 18)
                 Text(feed?.title ?? (article.feedId < 0 ? "Saved webpage" : "Feed")).lineLimit(1)
                 Spacer(minLength: 4)

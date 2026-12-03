@@ -247,6 +247,52 @@ final class ReaderUITests: XCTestCase {
         app.buttons["Undo"].tap()
         XCTAssertTrue(app.staticTexts["Your news. Your cloud. Your pace."].exists)
     }
+    func testLiveThemeChangesAndAccentColorPersistence() {
+        // Use real stored settings so changes can propagate and survive a relaunch.
+        var app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"])
+        app.buttons["List options"].tap(); app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        for theme in ["classic", "midnight", "classic"] {
+            app.buttons["App theme"].tap()
+            let choice = app.buttons["Theme-" + theme]
+            XCTAssertTrue(choice.waitForExistence(timeout: 5)); choice.tap()
+            XCTAssertTrue(choice.isSelected)
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+            XCTAssertTrue(app.buttons["Accent color"].waitForExistence(timeout: 5))
+            capture("Live settings theme-" + theme)
+        }
+        app.buttons["Accent color"].tap()
+        let purple = app.buttons["Purple accent"]
+        XCTAssertTrue(purple.waitForExistence(timeout: 5)); purple.tap()
+        XCTAssertTrue(purple.isSelected)
+        capture("Accent color settings")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["Purple"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+        capture("Custom accent article list")
+        app.staticTexts["Your news. Your cloud. Your pace."].tap()
+        XCTAssertTrue(app.buttons["Article options"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.webViews.staticTexts["A home for every feed"].waitForExistence(timeout: 15))
+        capture("Custom accent reader")
+        app.terminate()
+        app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"])
+        app.buttons["List options"].tap(); app.buttons["Settings"].tap()
+        app.buttons["Accent color"].tap()
+        XCTAssertTrue(app.buttons["Purple accent"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Purple accent"].isSelected)
+        app.descendants(matching: .any)["Custom accent color"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Grid"].waitForExistence(timeout: 5))
+        capture("Full accent color picker")
+        app.cells["black 0"].tap()
+        app.buttons["close"].tap()
+        XCTAssertTrue(app.buttons["Reset to blue"].waitForExistence(timeout: 5))
+        capture("Custom color selected")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["Custom"].waitForExistence(timeout: 5))
+        app.buttons["Accent color"].tap()
+        app.buttons["Reset to blue"].tap()
+        XCTAssertTrue(app.buttons["Blue accent"].isSelected)
+    }
     func testAllThemesAndLargeText() {
         for theme in ["classic", "midnight", "magazine", "utility", "editorial"] {
             let app = launch(["-appTheme", theme])

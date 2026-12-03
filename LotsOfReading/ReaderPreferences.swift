@@ -37,12 +37,10 @@ struct ThemePalette {
     let surfaceHex: String
     let textHex: String
     let secondaryHex: String
-    let accentHex: String
     var background: Color { Color(themeHex: backgroundHex) }
     var surface: Color { Color(themeHex: surfaceHex) }
     var text: Color { Color(themeHex: textHex) }
     var secondary: Color { Color(themeHex: secondaryHex) }
-    var accent: Color { Color(themeHex: accentHex) }
 }
 extension Color {
     init(themeHex: String) {
@@ -52,7 +50,7 @@ extension Color {
 }
 struct ThemeScreen: ViewModifier {
     @AppStorage("appTheme") private var themeValue = AppTheme.classic.rawValue
-    @Environment(\.colorScheme) private var scheme
+    @AppStorage("accentColorHex") private var accent = AppAccent.defaultHex
     func body(content: Content) -> some View {
         let selected = AppTheme(rawValue: themeValue) ?? .classic
         let palette = selected.palette
@@ -60,7 +58,10 @@ struct ThemeScreen: ViewModifier {
             .environment(\.defaultMinListRowHeight, 44)
             .scrollContentBackground(.hidden)
             .background(palette.background.ignoresSafeArea())
-            .tint(.blue)
+            .environment(\.colorScheme, selected.colorScheme)
+            .preferredColorScheme(selected.colorScheme)
+            .tint(AppAccent.color(accent))
+            .toolbarColorScheme(selected.colorScheme, for: .navigationBar)
             .toolbarBackground(palette.background, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarBackground(.hidden, for: .bottomBar)
@@ -68,23 +69,24 @@ struct ThemeScreen: ViewModifier {
 }
 struct FloatingControlCapsule<Content: View>: View {
     @AppStorage("appTheme") private var themeValue = AppTheme.classic.rawValue
+    @AppStorage("accentColorHex") private var accent = AppAccent.defaultHex
     @ViewBuilder let content: Content
     var body: some View {
         content
-            .foregroundStyle(.blue)
-            .tint(.blue)
-            .buttonStyle(BlueControlButtonStyle())
+            .foregroundStyle(.tint)
+            .tint(AppAccent.color(accent))
+            .buttonStyle(AccentControlButtonStyle())
             .padding(4)
             .background(.regularMaterial, in: Capsule())
             .overlay { Capsule().strokeBorder((AppTheme(rawValue: themeValue) ?? .classic).palette.text.opacity(0.1), lineWidth: 0.5) }
             .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
     }
 }
-private struct BlueControlButtonStyle: ButtonStyle {
+private struct AccentControlButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(.blue)
+            .foregroundStyle(.tint)
             .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.35)
     }
 }
@@ -141,11 +143,11 @@ enum AppTheme: String, CaseIterable, Identifiable {
     var colorScheme: ColorScheme { self == .midnight || self == .slate ? .dark : .light }
     var palette: ThemePalette {
         switch self {
-        case .classic: return ThemePalette(backgroundHex: "#F5F5F7", surfaceHex: "#FFFFFF", textHex: "#1C1C1E", secondaryHex: "#63636A", accentHex: "#0069CF")
-        case .midnight: return ThemePalette(backgroundHex: "#000000", surfaceHex: "#111113", textHex: "#F2F2F4", secondaryHex: "#AAAAAF", accentHex: "#70B4FF")
-        case .paper: return ThemePalette(backgroundHex: "#F1ECE2", surfaceHex: "#FAF6ED", textHex: "#302C26", secondaryHex: "#72695D", accentHex: "#86532C")
-        case .slate: return ThemePalette(backgroundHex: "#171D25", surfaceHex: "#202832", textHex: "#E9EDF2", secondaryHex: "#A6B1BE", accentHex: "#85C8BE")
-        case .editorial: return ThemePalette(backgroundHex: "#FFFFFF", surfaceHex: "#FFFFFF", textHex: "#202020", secondaryHex: "#666666", accentHex: "#AC2828")
+        case .classic: return ThemePalette(backgroundHex: "#F5F5F7", surfaceHex: "#FFFFFF", textHex: "#1C1C1E", secondaryHex: "#63636A")
+        case .midnight: return ThemePalette(backgroundHex: "#000000", surfaceHex: "#111113", textHex: "#F2F2F4", secondaryHex: "#AAAAAF")
+        case .paper: return ThemePalette(backgroundHex: "#F1ECE2", surfaceHex: "#FAF6ED", textHex: "#302C26", secondaryHex: "#72695D")
+        case .slate: return ThemePalette(backgroundHex: "#171D25", surfaceHex: "#202832", textHex: "#E9EDF2", secondaryHex: "#A6B1BE")
+        case .editorial: return ThemePalette(backgroundHex: "#FFFFFF", surfaceHex: "#FFFFFF", textHex: "#202020", secondaryHex: "#666666")
         }
     }
     var detail: String {
@@ -172,7 +174,7 @@ struct ThemeChooser: View {
             ForEach(AppTheme.allCases) { theme in
                 Button { raw = theme.rawValue } label: {
                     VStack(alignment: .leading, spacing: 12) {
-                        HStack { Text(theme.title).font(.headline); Spacer(); if raw == theme.rawValue { Image(systemName: "checkmark.circle.fill") } }
+                        HStack { Text(theme.title).font(.headline); Spacer(); if raw == theme.rawValue { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint) } }
                         Text(theme.detail).font(.subheadline)
                         VStack(alignment: .leading, spacing: theme.design == .utility ? 3 : 10) {
                             if theme.design == .editorial { Rectangle().frame(height: 1) }
@@ -181,10 +183,12 @@ struct ThemeChooser: View {
                             if theme.design == .editorial || theme.design == .utility { Divider() }
                         }.padding(theme.design == .utility ? 8 : 18)
                             .background(theme.palette.surface, in: RoundedRectangle(cornerRadius: theme.design == .editorial ? 0 : 8))
-                    }.padding(16).foregroundStyle(theme.palette.text).tint(theme.palette.accent)
+                    }.padding(16).foregroundStyle(theme.palette.text)
+                        .environment(\.colorScheme, theme.colorScheme)
                         .background(theme.palette.background, in: RoundedRectangle(cornerRadius: 12))
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain).listRowBackground(Color.clear).listRowSeparator(.hidden)
+                    .accessibilityIdentifier("Theme-" + theme.rawValue)
                     .accessibilityAddTraits(raw == theme.rawValue ? .isSelected : [])
             }
         }.themedScreen().navigationTitle("App theme").navigationBarTitleDisplayMode(.inline)

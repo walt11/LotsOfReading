@@ -1,4 +1,5 @@
 import XCTest
+import SwiftUI
 @testable import LotsOfReading
 
 final class NewsTests: XCTestCase {
@@ -49,6 +50,16 @@ final class NewsTests: XCTestCase {
         defaults.set("cards", forKey: "articleLayout")
         ArticleLayout.migrate(defaults)
         XCTAssertEqual(defaults.string(forKey: "articleLayout"), "cards")
+    }
+    @MainActor func testAccentColorsPreserveArbitraryRGBAndGrayscale() {
+        for hex in ["#007AFF", "#AF52DE", "#194C82", "#000000", "#FFFFFF", "#808080"] {
+            XCTAssertEqual(AppAccent.hex(from: AppAccent.color(hex)), hex)
+        }
+        XCTAssertEqual(AppAccent.hex(from: Color(red: 0.12, green: 0.34, blue: 0.56)), "#1F578F")
+        XCTAssertEqual(AppAccent.normalizedHex("  af52de  "), "#AF52DE")
+        for invalid in ["", "#123", "#GGGGGG", "#12#3456", "red;display:none"] {
+            XCTAssertEqual(AppAccent.normalizedHex(invalid), AppAccent.defaultHex)
+        }
     }
     func testUnifiedThemeSelectionAndMigration() {
         XCTAssertEqual(AppTheme.allCases.count, 5)

@@ -1,0 +1,17 @@
+.DS_Store
+DerivedData/
+build/
+*.xcuserstate
+xcuserdata/
+
+# Local design iterations, screenshots, and development notes.
+/Design/
+/Screenshots/
+/REVIEW.md
+.env
+.env.*
+*.p12
+*.mobileprovision
+*.xcarchive
+*.ipa
+*.xcresult

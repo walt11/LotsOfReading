@@ -1,0 +1,234 @@
+import XCTest
+
+final class ReaderUITests: XCTestCase {
+    func testLocalAccountOnboardingAndLibrarySettings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-onboarding-test", "-appTheme", "classic", "-refreshOnOpening", "NO", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Start reading"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.textFields["Username"].exists)
+        XCTAssertFalse(app.secureTextFields.firstMatch.exists)
+        capture("Local account welcome")
+        app.buttons["Start reading"].tap()
+        XCTAssertTrue(app.staticTexts["Your reading starts here"].waitForExistence(timeout: 5))
+        capture("Local library first run")
+        app.buttons["Add a feed"].tap()
+        XCTAssertTrue(app.textFields["Feed or website URL"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        app.buttons["Import OPML"].tap()
+        XCTAssertTrue(app.buttons["Import subscriptions (OPML)"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Import subscriptions (OPML)"].isEnabled)
+        XCTAssertTrue(app.buttons["Export subscriptions (OPML)"].isEnabled)
+        app.buttons["Manage folders"].tap()
+        app.textFields["Folder name"].tap(); app.textFields["Folder name"].typeText("Daily reads")
+        app.buttons["Create folder"].tap()
+        XCTAssertTrue(app.buttons["Daily reads"].waitForExistence(timeout: 5))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["Done"].tap()
+        app.buttons["List options"].tap(); app.buttons["Settings"].tap()
+        XCTAssertTrue(app.staticTexts["On this device"].waitForExistence(timeout: 5))
+        capture("Local account settings")
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'On this device'")).firstMatch.tap()
+        app.buttons["Add account"].tap()
+        app.buttons["Account type, On this device"].tap()
+        app.buttons["FreshRSS"].tap()
+        XCTAssertTrue(app.textFields["Username"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.secureTextFields.firstMatch.exists)
+    }
+    func testLocalFeedSubscriptionReadingAndUndo() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-onboarding-test", "--local-feed-fixtures", "-appTheme", "classic", "-markReadOnOpen", "YES", "-refreshOnOpening", "NO", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+        app.launch()
+        app.buttons["Start reading"].tap()
+        XCTAssertTrue(app.buttons["Add a feed"].waitForExistence(timeout: 5))
+        app.buttons["Add a feed"].tap()
+        let address = app.textFields["Feed or website URL"]
+        address.tap(); address.typeText("https://feeds.example.test/rss")
+        app.buttons["Add"].tap()
+        XCTAssertTrue(app.staticTexts["A quiet morning, a good story"].waitForExistence(timeout: 10))
+        capture("Local subscribed articles")
+        app.staticTexts["A quiet morning, a good story"].tap()
+        XCTAssertTrue(app.webViews.staticTexts["Your reading, on your terms"].waitForExistence(timeout: 10))
+        capture("Local article reader")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertFalse(app.staticTexts["A quiet morning, a good story"].exists)
+        app.buttons["Mark all displayed articles as read"].tap()
+        XCTAssertTrue(app.staticTexts["All caught up"].waitForExistence(timeout: 5))
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Make room for what interests you"].exists)
+        app.buttons["List options"].tap(); app.buttons["Refresh now"].tap()
+        XCTAssertTrue(app.staticTexts["Make room for what interests you"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["A quiet morning, a good story"].exists)
+    }
+    func launch(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["--demo", "-markReadOnOpen", "YES", "-unreadOnly", "NO"] + extra
+        app.launch()
+        XCTAssertTrue(app.navigationBars["Unread"].waitForExistence(timeout: 10))
+        return app
+    }
+    func capture(_ name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
+    }
+    func testReaderStaysOpenAfterAutomaticReadAndCanMarkUnread() {
+        let app = launch()
+        app.staticTexts["Your news. Your cloud. Your pace."].tap()
+        XCTAssertTrue(app.buttons["Mark unread"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.webViews.staticTexts["A home for every feed"].waitForExistence(timeout: 15))
+        app.buttons["Mark unread"].tap()
+        XCTAssertTrue(app.buttons["Mark read"].exists)
+        capture("Reader")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        defer { XCUIDevice.shared.orientation = .portrait }
+        XCTAssertTrue(waitForOrientation(app, landscape: true))
+        XCTAssertTrue(app.buttons["Mark read"].exists)
+        capture("Reader landscape")
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(waitForOrientation(app, landscape: false))
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.staticTexts["Your news. Your cloud. Your pace."].waitForExistence(timeout: 5))
+    }
+    private func waitForOrientation(_ app: XCUIApplication, landscape: Bool) -> Bool {
+        let predicate = NSPredicate { element, _ in
+            guard let window = element as? XCUIElement else { return false }
+            return landscape ? window.frame.width > window.frame.height : window.frame.height > window.frame.width
+        }
+        return XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: predicate, object: app.windows.firstMatch)], timeout: 5) == .completed
+    }
+    func testBulkReadUndoAndSettingsAccess() {
+        let app = launch()
+        app.buttons["Mark all displayed articles as read"].tap()
+        XCTAssertTrue(app.staticTexts["All caught up"].waitForExistence(timeout: 5))
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Your news. Your cloud. Your pace."].exists)
+        app.buttons["List options"].tap()
+        app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        app.buttons["App theme"].tap()
+        XCTAssertTrue(app.navigationBars["App theme"].waitForExistence(timeout: 5))
+        capture("Theme picker")
+    }
+    func testBulkReadBannerExpiresAndCanBeDismissed() {
+        var app = launch(["-appTheme", "classic"])
+        app.buttons["Mark all displayed articles as read"].tap()
+        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 2))
+        capture("Temporary undo banner")
+        let expired = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.buttons["Undo"])
+        XCTAssertEqual(XCTWaiter.wait(for: [expired], timeout: 10), .completed)
+        XCTAssertFalse(app.buttons["Dismiss read notification"].exists)
+        XCTAssertTrue(app.staticTexts["All caught up"].exists)
+        capture("Undo banner dismissed automatically")
+
+        app.terminate()
+        app = launch(["-appTheme", "classic"])
+        app.buttons["Mark all displayed articles as read"].tap()
+        app.buttons["Dismiss read notification"].tap()
+        XCTAssertFalse(app.buttons["Undo"].exists)
+        XCTAssertTrue(app.staticTexts["All caught up"].exists)
+    }
+    func testSearchIconAndBottomMenu() {
+        let app = launch(["-appTheme", "classic"])
+        let field = app.textFields["Search downloaded articles"]
+        XCTAssertFalse(field.exists)
+        XCTAssertFalse(app.searchFields.firstMatch.exists)
+        let search = app.navigationBars.buttons["Search articles"]
+        XCTAssertTrue(search.exists)
+        let menu = app.buttons["List options"]
+        XCTAssertGreaterThan(menu.frame.midY, app.windows.firstMatch.frame.height * 0.75)
+        XCTAssertGreaterThan(menu.frame.midX, app.windows.firstMatch.frame.width * 0.5)
+        let markRead = app.buttons["Mark all displayed articles as read"]
+        XCTAssertFalse(app.navigationBars.buttons["Mark all displayed articles as read"].exists)
+        XCTAssertGreaterThan(markRead.frame.midX, app.windows.firstMatch.frame.width * 0.5)
+        XCTAssertEqual(markRead.frame.midY, menu.frame.midY, accuracy: 2)
+        XCTAssertLessThan(markRead.frame.midX, menu.frame.midX)
+        capture("Updated article toolbar")
+        search.tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("cloud")
+        XCTAssertTrue(app.staticTexts["Your news. Your cloud. Your pace."].exists)
+        XCTAssertFalse(app.staticTexts["A little less scrolling, a little more reading"].exists)
+        capture("Search articles")
+        app.buttons["Clear search"].tap()
+        field.typeText("no matching headline")
+        XCTAssertTrue(app.staticTexts["No matching articles"].waitForExistence(timeout: 5))
+        app.buttons["Cancel"].tap()
+        XCTAssertFalse(field.exists)
+        XCTAssertTrue(app.staticTexts["A little less scrolling, a little more reading"].exists)
+        menu.tap()
+        app.buttons["Mark these articles read"].tap()
+        XCTAssertTrue(app.staticTexts["All caught up"].waitForExistence(timeout: 5))
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Your news. Your cloud. Your pace."].exists)
+    }
+    func testExpandedSettingsAndOPML() {
+        let app = launch(["-appTheme", "classic"])
+        app.buttons["List options"].tap(); app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        capture("Settings overview")
+        app.buttons["Subscriptions & OPML"].tap()
+        XCTAssertTrue(app.buttons["Import subscriptions (OPML)"].exists)
+        XCTAssertTrue(app.buttons["Export subscriptions (OPML)"].exists)
+        capture("Import and export subscriptions")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.buttons["Sync & offline"].tap()
+        XCTAssertTrue(app.switches["Background refresh"].exists)
+        XCTAssertTrue(app.switches["Wi-Fi only downloads"].exists)
+        capture("Offline settings")
+    }
+    func testReaderNavigationAndNotes() {
+        let app = launch(["-appTheme", "classic"])
+        app.staticTexts["Your news. Your cloud. Your pace."].tap()
+        let next = app.buttons["Next article"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5)); XCTAssertTrue(next.isEnabled)
+        app.buttons["Save for later"].tap()
+        XCTAssertTrue(app.buttons["Remove from read later"].exists)
+        app.buttons["Article options"].tap(); app.buttons["Highlights & notes"].tap()
+        let note = app.textFields["Add a note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5)); note.tap(); note.typeText("A useful article to revisit")
+        app.buttons["Save highlight or note"].tap()
+        XCTAssertTrue(app.staticTexts["A useful article to revisit"].exists)
+        capture("Reader notes")
+        app.buttons["Done"].tap()
+        next.tap()
+        XCTAssertTrue(app.navigationBars["Technology"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Previous article"].isEnabled)
+        XCTAssertFalse(app.buttons["Next article"].isEnabled)
+        app.buttons["Previous article"].tap()
+        XCTAssertTrue(app.navigationBars["Nextcloud Blog"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.webViews.staticTexts["A home for every feed"].waitForExistence(timeout: 15))
+        capture("Reader navigation")
+    }
+    func testSavedSearchAndSelectiveBulkRead() {
+        let app = launch(["-appTheme", "classic"])
+        app.buttons["List options"].tap(); app.buttons["Save this search"].tap()
+        XCTAssertTrue(app.navigationBars["Saved search"].waitForExistence(timeout: 5))
+        capture("Saved search editor")
+        app.buttons["Cancel"].tap()
+        app.buttons["List options"].tap(); app.buttons["Select articles"].tap()
+        app.staticTexts["Your news. Your cloud. Your pace."].tap()
+        app.buttons["Read (1)"].tap()
+        XCTAssertFalse(app.staticTexts["Your news. Your cloud. Your pace."].exists)
+        XCTAssertTrue(app.staticTexts["A little less scrolling, a little more reading"].exists)
+        app.buttons["Undo"].tap()
+        XCTAssertTrue(app.staticTexts["Your news. Your cloud. Your pace."].exists)
+    }
+    func testAllThemesAndLargeText() {
+        for theme in ["classic", "midnight", "magazine", "utility", "editorial"] {
+            let app = launch(["-appTheme", theme])
+            XCTAssertTrue(app.buttons["List options"].exists)
+            capture("Theme-" + theme)
+            app.terminate()
+        }
+        _ = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        capture("Accessibility text size")
+    }
+    func testAllListLayouts() {
+        for layout in ["compact", "compactThumbnail", "detailed", "detailedThumbnail", "cards"] {
+            let app = launch(["-articleLayout", layout])
+            XCTAssertTrue(app.staticTexts["Your news. Your cloud. Your pace."].exists)
+            capture("Layout-" + layout)
+            app.terminate()
+        }
+    }
+}

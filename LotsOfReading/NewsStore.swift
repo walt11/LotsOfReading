@@ -25,12 +25,14 @@ import SwiftUI
         self.apiFactory = apiFactory
         #if DEBUG
         let testingLocal = ProcessInfo.processInfo.arguments.contains("--local-onboarding-test")
+        let testingStoreScreenshots = ProcessInfo.processInfo.arguments.contains("--store-screenshots")
         self.localClient = testingLocal && ProcessInfo.processInfo.arguments.contains("--local-feed-fixtures") ? LocalFeedFixture.client : localClient
         #else
         let testingLocal = false
+        let testingStoreScreenshots = false
         self.localClient = localClient
         #endif
-        usesAccountVault = restoreAccount && !testingLocal
+        usesAccountVault = restoreAccount && !testingLocal && !testingStoreScreenshots
         cacheBase = cacheURL ?? (testingLocal ? FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json") : FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("news-cache.json"))
         accounts = usesAccountVault ? AccountVault.loadAll() : []
         if usesAccountVault, !accounts.isEmpty { try? AccountVault.saveAll(accounts) }
@@ -39,6 +41,7 @@ import SwiftUI
         if ProcessInfo.processInfo.arguments.contains("--local-onboarding-test") {
             accounts = []; account = nil; return
         }
+        if testingStoreScreenshots { startStoreScreenshots(); return }
         if ProcessInfo.processInfo.arguments.contains("--demo") { startDemo(); return }
         #endif
         if account != nil {

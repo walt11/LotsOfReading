@@ -1,0 +1,4 @@
+{
+  "feedbackEmail": "LotsOfReading@jwalter.net",
+  "whatsNew": "Please test local RSS/Atom subscriptions, FreshRSS and Nextcloud News sync, OPML import/export, offline reading, and the iPhone/iPad layouts. Check the floating reading controls, five themes, live theme changes, custom accent colors, and navigation icons. This build also removes audio playback, highlights, and notes. Send feedback through TestFlight or LotsOfReading@jwalter.net."
+}

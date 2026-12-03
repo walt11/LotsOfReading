@@ -1,0 +1,77 @@
+{
+  "source": "Actual app screenshots captured with original sample articles and illustrations; no personal accounts or feeds.",
+  "screenshots": [
+    {
+      "file": "Screenshots/iPad-13/Store-01-Reading-list.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "c6c3473477b9ef8e963c37cab8e986ec14bb7e25ef0d0ac7a093d3067b77568f"
+    },
+    {
+      "file": "Screenshots/iPad-13/Store-02-Article-reader.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "1cd03a700be5aec08325d444922999fd4f8ae4e8b717bbf8ea8b12582c3a2cb4"
+    },
+    {
+      "file": "Screenshots/iPad-13/Store-03-Your-library.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "50f4bf73c8df79b5ec5d90b7371e2e94c8fdfcdbd75dd62dc705b79877d78c79"
+    },
+    {
+      "file": "Screenshots/iPad-13/Store-04-Five-themes.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "b4575b02115115e8ace4f614fca3780c69cfadbbb489266b97b6d33b8c3a215c"
+    },
+    {
+      "file": "Screenshots/iPad-13/Store-05-Dark-reading.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "eb91b815c076bc887e77bc96db50ebd85f10371a0f88367f2e465ca503c48d2d"
+    },
+    {
+      "file": "Screenshots/iPad-13/Store-06-Your-accent.png",
+      "width": 2064,
+      "height": 2752,
+      "sha256": "88a76612869d10062b66908a67127de70de25a76b88eb79452842918a530583e"
+    },
+    {
+      "file": "Screenshots/iPhone-6.9/Store-01-Reading-list.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "b6f0cf82be5f0e22d780208b68d4f52c26299d50159020a2c4eb46dd4e1d6a19"
+    },
+    {
+      "file": "Screenshots/iPhone-6.9/Store-02-Article-reader.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "6d412fc5b65cac1fa9b82ef8144db255490e67923100e1f84eb9a3d82914f9f8"
+    },
+    {
+      "file": "Screenshots/iPhone-6.9/Store-03-Your-library.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "9a168603f1bb3e97c86425ba7cc1b3ae51cac2518a833f0e5b58baa8413a3568"
+    },
+    {
+      "file": "Screenshots/iPhone-6.9/Store-04-Five-themes.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "54975663c2336a77bbb38abf16595fb2c8b92bedaf923a1de99f55c154726845"
+    },
+    {
+      "file": "Screenshots/iPhone-6.9/Store-05-Dark-reading.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "e9bd5312334981fb5edf3380719d6e2ef221ced9cc1736510f9ad9166f9a87eb"
+    },
+    {
+      "file": "Screenshots/iPhone-6.9/Store-06-Your-accent.png",
+      "width": 1320,
+      "height": 2868,
+      "sha256": "d1f2ce78f02ce1da36fffc9dceed54db0c296206c85afc3ca9ad4b76ab2603ab"
+    }
+  ]
+}

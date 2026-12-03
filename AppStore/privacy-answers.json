@@ -1,0 +1,7 @@
+{
+  "privacyPolicyUrl": "https://walt11.github.io/LotsOfReading/privacy/",
+  "collectsData": false,
+  "tracksUsers": false,
+  "answer": "No, we do not collect data from this app.",
+  "notes": "The app has no developer-operated accounts, advertising SDKs, or analytics SDKs. Feed and server requests go directly to providers selected by the user. App Privacy answers must be published through the App Store Connect website."
+}

@@ -1,6 +1,43 @@
 import XCTest
 
 final class ReaderUITests: XCTestCase {
+    func testAppStoreScreenshots() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--store-screenshots", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        let headline = app.staticTexts["A trail worth taking your time on"]
+        XCTAssertTrue(headline.waitForExistence(timeout: 10))
+        capture("Store-01-Reading-list")
+        headline.tap()
+        XCTAssertTrue(app.webViews.staticTexts["The value of a slower morning"].waitForExistence(timeout: 15))
+        capture("Store-02-Article-reader")
+        app.navigationBars.buttons["Back"].tap()
+        XCTAssertTrue(headline.waitForExistence(timeout: 5))
+        app.buttons["Show feeds"].tap()
+        XCTAssertTrue(app.buttons["All articles"].waitForExistence(timeout: 5))
+        capture("Store-03-Your-library")
+        app.buttons["Unread"].tap()
+        if app.buttons["All articles"].isHittable { app.buttons["Show feeds"].tap() }
+        app.buttons["List options"].tap(); app.buttons["Settings"].tap()
+        XCTAssertTrue(app.buttons["App theme"].waitForExistence(timeout: 5))
+        app.buttons["App theme"].tap()
+        XCTAssertTrue(app.buttons["Theme-classic"].waitForExistence(timeout: 5))
+        capture("Store-04-Five-themes")
+        app.buttons["Theme-midnight"].tap()
+        app.navigationBars.buttons["Back"].tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(headline.waitForExistence(timeout: 5))
+        capture("Store-05-Dark-reading")
+        app.buttons["List options"].tap(); app.buttons["Settings"].tap()
+        app.buttons["App theme"].tap(); app.buttons["Theme-classic"].tap()
+        app.navigationBars.buttons["Back"].tap()
+        app.buttons["Accent color"].tap()
+        XCTAssertTrue(app.buttons["Purple accent"].waitForExistence(timeout: 5))
+        app.buttons["Purple accent"].tap()
+        capture("Store-06-Your-accent")
+    }
+
     func testLocalAccountOnboardingAndLibrarySettings() {
         let app = XCUIApplication()
         app.launchArguments = ["--local-onboarding-test", "-appTheme", "classic", "-refreshOnOpening", "NO", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]

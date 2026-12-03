@@ -42,30 +42,11 @@ struct ArticleReader: View {
                                 if value.translation.width > 0 && canPrevious { navigate(-1) }
                             }
                         })
-                    HStack {
-                        Button { navigate(-1) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 40) }.disabled(!canPrevious).accessibilityLabel("Previous article").keyboardShortcut(.leftArrow, modifiers: [.command])
-                        Spacer()
-                        Text(articleIDs.isEmpty ? "\(article.readingMinutes) min read" : "\(position + 1) of \(articleIDs.count) · \(article.readingMinutes) min read").font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Button { navigate(1) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 40) }.disabled(!canNext).accessibilityLabel("Next article").keyboardShortcut(.rightArrow, modifiers: [.command])
-                    }.padding(.horizontal, 8).overlay(alignment: .top) { Divider() }
+                    articleControls(article)
                 }
                 .navigationTitle(store.snapshot.feeds.first { $0.id == article.feedId }?.title ?? "Read later")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItemGroup(placement: .bottomBar) {
-                        Button { store.change(article, kind: .star, value: !article.starred) } label: { Image(systemName: article.starred ? "star.fill" : "star") }.accessibilityLabel(article.starred ? "Unstar" : "Star")
-                        Spacer()
-                        Button { store.change(article, kind: .read, value: article.unread) } label: {
-                            Image(systemName: article.unread ? "envelope.badge" : "envelope.open")
-                        }
-                        .accessibilityLabel(article.unread ? "Mark read" : "Mark unread")
-                        .accessibilityValue(article.unread ? "Unread" : "Read")
-                        Spacer()
-                        Button { store.toggleSaved(article) } label: { Image(systemName: store.record(id).saved ? "bookmark.fill" : "bookmark") }.accessibilityLabel(store.record(id).saved ? "Remove from read later" : "Save for later")
-                        Spacer()
-                        if let url = WebContent.validURL(article.url) { ShareLink(item: url) }
-                    }
                     ToolbarItem(placement: .primaryAction) {
                         Menu {
                             Picker("Article source", selection: $mode) { ForEach(ReaderMode.allCases) { Text($0.title).tag($0) } }
@@ -90,9 +71,59 @@ struct ArticleReader: View {
             } else { ContentUnavailableView("Article unavailable", systemImage: "doc") }
         }
         .themedScreen()
+        .toolbar(.hidden, for: .bottomBar)
         .onDisappear { if owner == store.contextID { store.saveProgress(id, progress: progress) } }
         .onChange(of: scenePhase) { _, phase in if phase == .background && owner == store.contextID { store.saveProgress(id, progress: progress) } }
         .sheet(isPresented: $textSettings) { NavigationStack { ReadingSettingsView().toolbar { Button("Done") { textSettings = false } } } }
+    }
+    private func articleControls(_ article: Article) -> some View {
+        VStack(spacing: 0) {
+            Text(articleIDs.isEmpty ? "\(article.readingMinutes) min read" : "\(position + 1) of \(articleIDs.count) · \(article.readingMinutes) min read")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+            HStack(spacing: 0) {
+                Button { navigate(-1) } label: { controlIcon("chevron.left") }
+                    .disabled(!canPrevious)
+                    .accessibilityLabel("Previous article")
+                    .keyboardShortcut(.leftArrow, modifiers: [.command])
+                Spacer(minLength: 0)
+                Button { store.change(article, kind: .star, value: !article.starred) } label: {
+                    controlIcon(article.starred ? "star.fill" : "star")
+                }.accessibilityLabel(article.starred ? "Unstar" : "Star")
+                Spacer(minLength: 0)
+                Button { store.change(article, kind: .read, value: article.unread) } label: {
+                    controlIcon(article.unread ? "envelope.badge" : "envelope.open")
+                }
+                .accessibilityLabel(article.unread ? "Mark read" : "Mark unread")
+                .accessibilityValue(article.unread ? "Unread" : "Read")
+                Spacer(minLength: 0)
+                Button { store.toggleSaved(article) } label: {
+                    controlIcon(store.record(id).saved ? "bookmark.fill" : "bookmark")
+                }.accessibilityLabel(store.record(id).saved ? "Remove from read later" : "Save for later")
+                if let url = WebContent.validURL(article.url) {
+                    Spacer(minLength: 0)
+                    ShareLink(item: url) { controlIcon("square.and.arrow.up") }
+                        .accessibilityLabel("Share article")
+                }
+                Spacer(minLength: 0)
+                Button { navigate(1) } label: { controlIcon("chevron.right") }
+                    .disabled(!canNext)
+                    .accessibilityLabel("Next article")
+                    .keyboardShortcut(.rightArrow, modifiers: [.command])
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 8)
+            .padding(.bottom, 2)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .overlay(alignment: .top) { Divider() }
+    }
+    private func controlIcon(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 20))
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
     }
     private func navigate(_ offset: Int) {
         guard articleIDs.indices.contains(position + offset) else { return }

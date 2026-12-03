@@ -17,6 +17,7 @@ struct ArticleReader: View {
     @State private var showTags = false
     @State private var textSettings = false
     @State private var website = false
+    @State private var controlsHeight: CGFloat = 70
     @State private var progress = 0.0
     @State private var initialProgress = 0.0
     @AppStorage("readerSize") private var size = 19.0
@@ -35,19 +36,28 @@ struct ArticleReader: View {
                     VStack(spacing: 0) {
                         if loading { ProgressView("Loading full article…").font(.caption).padding(8) }
                         if let loadError { HStack { Text(loadError).font(.caption); Spacer(); Button("Retry") { Task { await load(article) } } }.padding().background(.orange.opacity(0.1)) }
-                        ReaderHTML(article: article, html: loadedHTML ?? article.body ?? "", fontSize: size * textScale, dark: colorScheme == .dark, serif: serif, initialProgress: initialProgress, progress: $progress)
+                        ReaderHTML(article: article, html: loadedHTML ?? article.body ?? "", fontSize: size * textScale, dark: colorScheme == .dark, serif: serif, initialProgress: initialProgress, bottomInset: controlsHeight + geometry.safeAreaInsets.bottom + 16, progress: $progress)
                             .id(id)
+                            .ignoresSafeArea(.container, edges: .bottom)
                             .simultaneousGesture(DragGesture(minimumDistance: 70).onEnded { value in
                                 if abs(value.translation.width) > abs(value.translation.height) * 2 {
                                     if value.translation.width < 0 && canNext { navigate(1) }
                                     if value.translation.width > 0 && canPrevious { navigate(-1) }
                                 }
                             })
-                        articleControls(article)
                     }
-                    .padding(.bottom, min(24, geometry.safeAreaInsets.bottom))
-                    .ignoresSafeArea(.container, edges: .bottom)
+                    .overlay(alignment: .bottom) {
+                        articleControls(article)
+                            .background {
+                                GeometryReader { controls in
+                                    Color.clear.preference(key: ReaderControlsHeightKey.self, value: controls.size.height)
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.bottom, 8)
+                    }
                 }
+                .onPreferenceChange(ReaderControlsHeightKey.self) { controlsHeight = $0 }
                 .navigationTitle(store.snapshot.feeds.first { $0.id == article.feedId }?.title ?? "Read later")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -58,7 +68,7 @@ struct ArticleReader: View {
                             Button("Text & reading", systemImage: "textformat.size") { textSettings = true }
                             Button("Tags", systemImage: "tag") { showTags = true }
                             Button("Open original", systemImage: "safari") { website = true }.disabled(WebContent.validURL(article.url) == nil)
-                        } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Article options")
+                        } label: { Image(systemName: "ellipsis.circle").foregroundStyle(.blue) }.accessibilityLabel("Article options")
                     }
                 }
                 .task(id: id) {
@@ -81,46 +91,47 @@ struct ArticleReader: View {
         .sheet(isPresented: $textSettings) { NavigationStack { ReadingSettingsView().toolbar { Button("Done") { textSettings = false } } } }
     }
     private func articleControls(_ article: Article) -> some View {
-        VStack(spacing: 0) {
-            Text(articleIDs.isEmpty ? "\(article.readingMinutes) min read" : "\(position + 1) of \(articleIDs.count) · \(article.readingMinutes) min read")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .padding(.top, 4)
-            HStack(spacing: 0) {
-                Button { navigate(-1) } label: { controlIcon("chevron.left") }
-                    .disabled(!canPrevious)
-                    .accessibilityLabel("Previous article")
-                    .keyboardShortcut(.leftArrow, modifiers: [.command])
-                Spacer(minLength: 0)
-                Button { store.change(article, kind: .star, value: !article.starred) } label: {
-                    controlIcon(article.starred ? "star.fill" : "star")
-                }.accessibilityLabel(article.starred ? "Unstar" : "Star")
-                Spacer(minLength: 0)
-                Button { store.change(article, kind: .read, value: article.unread) } label: {
-                    controlIcon(article.unread ? "envelope.badge" : "envelope.open")
-                }
-                .accessibilityLabel(article.unread ? "Mark read" : "Mark unread")
-                .accessibilityValue(article.unread ? "Unread" : "Read")
-                Spacer(minLength: 0)
-                Button { store.toggleSaved(article) } label: {
-                    controlIcon(store.record(id).saved ? "bookmark.fill" : "bookmark")
-                }.accessibilityLabel(store.record(id).saved ? "Remove from read later" : "Save for later")
-                if let url = WebContent.validURL(article.url) {
+        FloatingControlCapsule {
+            VStack(spacing: 0) {
+                Text(articleIDs.isEmpty ? "\(article.readingMinutes) min read" : "\(position + 1) of \(articleIDs.count) · \(article.readingMinutes) min read")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+                HStack(spacing: 0) {
+                    Button { navigate(-1) } label: { controlIcon("chevron.left") }
+                        .disabled(!canPrevious)
+                        .accessibilityLabel("Previous article")
+                        .keyboardShortcut(.leftArrow, modifiers: [.command])
                     Spacer(minLength: 0)
-                    ShareLink(item: url) { controlIcon("square.and.arrow.up") }
-                        .accessibilityLabel("Share article")
+                    Button { store.change(article, kind: .star, value: !article.starred) } label: {
+                        controlIcon(article.starred ? "star.fill" : "star")
+                    }.accessibilityLabel(article.starred ? "Unstar" : "Star")
+                    Spacer(minLength: 0)
+                    Button { store.change(article, kind: .read, value: article.unread) } label: {
+                        controlIcon(article.unread ? "envelope.badge" : "envelope.open")
+                    }
+                    .accessibilityLabel(article.unread ? "Mark read" : "Mark unread")
+                    .accessibilityValue(article.unread ? "Unread" : "Read")
+                    Spacer(minLength: 0)
+                    Button { store.toggleSaved(article) } label: {
+                        controlIcon(store.record(id).saved ? "bookmark.fill" : "bookmark")
+                    }.accessibilityLabel(store.record(id).saved ? "Remove from read later" : "Save for later")
+                    if let url = WebContent.validURL(article.url) {
+                        Spacer(minLength: 0)
+                        ShareLink(item: url) { controlIcon("square.and.arrow.up") }
+                            .accessibilityLabel("Share article")
+                    }
+                    Spacer(minLength: 0)
+                    Button { navigate(1) } label: { controlIcon("chevron.right") }
+                        .disabled(!canNext)
+                        .accessibilityLabel("Next article")
+                        .keyboardShortcut(.rightArrow, modifiers: [.command])
                 }
-                Spacer(minLength: 0)
-                Button { navigate(1) } label: { controlIcon("chevron.right") }
-                    .disabled(!canNext)
-                    .accessibilityLabel("Next article")
-                    .keyboardShortcut(.rightArrow, modifiers: [.command])
+                .padding(.horizontal, 8)
             }
-            .buttonStyle(.plain)
-            .padding(.horizontal, 8)
         }
+        .frame(maxWidth: 520)
         .fixedSize(horizontal: false, vertical: true)
-        .overlay(alignment: .top) { Divider() }
     }
     private func controlIcon(_ name: String) -> some View {
         Image(systemName: name)
@@ -151,6 +162,10 @@ struct ArticleReader: View {
         }
     }
 }
+private struct ReaderControlsHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 70
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = nextValue() }
+}
 struct SafariView: UIViewControllerRepresentable {
     let url: URL
     func makeUIViewController(context: Context) -> SFSafariViewController { SFSafariViewController(url: url) }
@@ -164,6 +179,7 @@ struct ReaderHTML: UIViewRepresentable {
     let dark: Bool
     var serif = false
     var initialProgress = 0.0
+    var bottomInset: CGFloat = 0
     @Binding var progress: Double
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> WKWebView {
@@ -173,6 +189,7 @@ struct ReaderHTML: UIViewRepresentable {
         configuration.setURLSchemeHandler(OfflineImageHandler(), forURLScheme: "lor-image")
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator; view.scrollView.delegate = context.coordinator
+        view.scrollView.contentInsetAdjustmentBehavior = .never
         view.isOpaque = false; return view
     }
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
@@ -180,6 +197,11 @@ struct ReaderHTML: UIViewRepresentable {
     }
     func updateUIView(_ view: WKWebView, context: Context) {
         context.coordinator.parent = self
+        // Keep the article behind the controls while allowing its final lines to scroll above them.
+        if view.scrollView.contentInset.bottom != bottomInset {
+            view.scrollView.contentInset.bottom = bottomInset
+            view.scrollView.verticalScrollIndicatorInsets.bottom = bottomInset
+        }
         let key = "\(article.id)-\(html.hashValue)-\(fontSize)-\(dark)-\(serif)-\(theme)"
         guard context.coordinator.key != key else { return }
         context.coordinator.restore = context.coordinator.key.isEmpty ? initialProgress : progress
@@ -199,14 +221,17 @@ struct ReaderHTML: UIViewRepresentable {
         var parent: ReaderHTML
         var key = "", baseURL: URL?, restore = 0.0, loading = true
         init(_ parent: ReaderHTML) { self.parent = parent }
+        private func scrollableHeight(_ scrollView: UIScrollView) -> CGFloat {
+            max(0, scrollView.contentSize.height + scrollView.adjustedContentInset.top + scrollView.adjustedContentInset.bottom - scrollView.bounds.height)
+        }
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
             guard !loading else { return }
-            let height = scrollView.contentSize.height - scrollView.bounds.height
-            parent.progress = height > 0 ? min(1, max(0, scrollView.contentOffset.y / height)) : 1
+            let height = scrollableHeight(scrollView)
+            parent.progress = height > 0 ? min(1, max(0, (scrollView.contentOffset.y + scrollView.adjustedContentInset.top) / height)) : 1
         }
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            let height = max(0, webView.scrollView.contentSize.height - webView.scrollView.bounds.height)
-            webView.scrollView.setContentOffset(CGPoint(x: 0, y: height * restore), animated: false)
+            let height = scrollableHeight(webView.scrollView)
+            webView.scrollView.setContentOffset(CGPoint(x: 0, y: height * restore - webView.scrollView.adjustedContentInset.top), animated: false)
             loading = false
         }
 

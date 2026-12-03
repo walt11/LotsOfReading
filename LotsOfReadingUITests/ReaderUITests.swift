@@ -77,6 +77,8 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Mark unread"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars.buttons["Article options"].isHittable)
         XCTAssertTrue(app.webViews.staticTexts["A home for every feed"].waitForExistence(timeout: 15))
+        XCTAssertEqual(app.webViews.firstMatch.frame.maxY, app.windows.firstMatch.frame.maxY, accuracy: 1)
+        XCTAssertTrue(app.webViews.firstMatch.frame.contains(app.buttons["Next article"].frame))
         app.buttons["Mark unread"].tap()
         XCTAssertTrue(app.buttons["Mark read"].exists)
         capture("Reader")
@@ -85,10 +87,20 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(waitForOrientation(app, landscape: true))
         XCTAssertTrue(app.navigationBars.buttons["Article options"].isHittable)
         XCTAssertTrue(app.buttons["Mark read"].exists)
+        let web = app.webViews.firstMatch
+        let finalParagraph = web.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Read and starred changes'")).firstMatch
+        XCTAssertTrue(finalParagraph.exists)
+        // Start outside the floating capsule so this gesture scrolls the article.
+        for _ in 0..<3 where finalParagraph.frame.maxY > app.buttons["Next article"].frame.minY {
+            web.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.65))
+                .press(forDuration: 0.1, thenDragTo: web.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.15)))
+        }
+        XCTAssertLessThanOrEqual(finalParagraph.frame.maxY, app.buttons["Next article"].frame.minY)
         capture("Reader landscape")
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(waitForOrientation(app, landscape: false))
         XCTAssertTrue(app.navigationBars.buttons["Article options"].isHittable)
+        capture("Floating reader portrait")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.staticTexts["Your news. Your cloud. Your pace."].waitForExistence(timeout: 5))
     }
@@ -154,7 +166,8 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("cloud")
         XCTAssertTrue(app.staticTexts["Your news. Your cloud. Your pace."].exists)
-        XCTAssertFalse(app.staticTexts["A little less scrolling, a little more reading"].exists)
+        let filteredOut = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: app.staticTexts["A little less scrolling, a little more reading"])
+        XCTAssertEqual(XCTWaiter.wait(for: [filteredOut], timeout: 5), .completed)
         capture("Search articles")
         app.buttons["Clear search"].tap()
         field.typeText("no matching headline")

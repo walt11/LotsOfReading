@@ -60,11 +60,32 @@ struct ThemeScreen: ViewModifier {
             .environment(\.defaultMinListRowHeight, 44)
             .scrollContentBackground(.hidden)
             .background(palette.background.ignoresSafeArea())
-            .foregroundStyle(palette.text)
-            .tint(palette.accent)
+            .tint(.blue)
             .toolbarBackground(palette.background, for: .navigationBar)
             .toolbarBackground(.visible, for: .navigationBar)
             .toolbarBackground(.hidden, for: .bottomBar)
+    }
+}
+struct FloatingControlCapsule<Content: View>: View {
+    @AppStorage("appTheme") private var themeValue = AppTheme.classic.rawValue
+    @ViewBuilder let content: Content
+    var body: some View {
+        content
+            .foregroundStyle(.blue)
+            .tint(.blue)
+            .buttonStyle(BlueControlButtonStyle())
+            .padding(4)
+            .background(.regularMaterial, in: Capsule())
+            .overlay { Capsule().strokeBorder((AppTheme(rawValue: themeValue) ?? .classic).palette.text.opacity(0.1), lineWidth: 0.5) }
+            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
+    }
+}
+private struct BlueControlButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.blue)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.6 : 1) : 0.35)
     }
 }
 struct ThemeRows: ViewModifier {

@@ -14,7 +14,7 @@ import SwiftUI
             .id(store.contextID)
             .task { AppDelegate.store = store; await store.consumeSharedRequests(); AppDelegate.schedule() }
             .onOpenURL { store.handleURL($0) }
-            .tint((AppTheme(rawValue: theme) ?? .classic).palette.accent)
+            .tint(.blue)
             .preferredColorScheme((AppTheme(rawValue: theme) ?? .classic).colorScheme)
         }
     }
@@ -113,8 +113,8 @@ struct LibraryView: View {
             .themedScreen()
             .navigationTitle("News")
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) { Button { settings = true } label: { Image(systemName: "gearshape") }.accessibilityLabel("Settings") }
-                ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Image(systemName: "plus") }.accessibilityLabel("Add subscription").disabled(store.demo) }
+                ToolbarItem(placement: .topBarLeading) { Button { settings = true } label: { Image(systemName: "gearshape").foregroundStyle(.blue) }.accessibilityLabel("Settings") }
+                ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Image(systemName: "plus").foregroundStyle(.blue) }.accessibilityLabel("Add subscription").disabled(store.demo) }
             }
         } detail: { ArticleList(selection: selection ?? .unread) }
         .sheet(isPresented: $settings) { SettingsView() }
@@ -337,7 +337,7 @@ struct ArticleList: View {
         .padding(.bottom, 8)
     }
     private var selectionControls: some View {
-        floatingCapsule {
+        FloatingControlCapsule {
             HStack(spacing: 4) {
                 Button {
                     markRead(articles.filter { selected.contains($0.id) })
@@ -350,11 +350,10 @@ struct ArticleList: View {
                 }
             }
             .font(.callout)
-            .buttonStyle(.borderless)
         }
     }
     private var listControls: some View {
-        floatingCapsule {
+        FloatingControlCapsule {
             HStack(spacing: 0) {
                 if store.syncing { ProgressView().frame(width: 44, height: 44).accessibilityLabel("Refreshing articles") }
                 Button(action: markDisplayedRead) {
@@ -381,15 +380,7 @@ struct ArticleList: View {
                 }.accessibilityLabel("List options")
             }
             .font(.system(size: 22))
-            .buttonStyle(.borderless)
         }
-    }
-    private func floatingCapsule<Content: View>(@ViewBuilder content: () -> Content) -> some View {
-        content()
-            .padding(4)
-            .background(.regularMaterial, in: Capsule())
-            .overlay { Capsule().strokeBorder((AppTheme(rawValue: designRaw) ?? .classic).palette.text.opacity(0.1), lineWidth: 0.5) }
-            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
     }
     @ViewBuilder private func articleLink(_ article: Article) -> some View {
         if selecting {

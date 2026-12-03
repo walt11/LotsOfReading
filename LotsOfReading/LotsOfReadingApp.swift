@@ -416,6 +416,11 @@ struct ArticleRow: View {
         }
         .padding(.vertical, layout.compact ? 5 : design == .utility ? 7 : design == .magazine ? 14 : 11)
     }
+    private var publicationAge: String {
+        guard abs(article.date.timeIntervalSinceNow) >= 60 else { return "Just now" }
+        // Format a plain string so SwiftUI does not turn article dates into live counters.
+        return article.date.formatted(.relative(presentation: .named, unitsStyle: .abbreviated))
+    }
     @ViewBuilder var metadata: some View {
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 4) {
@@ -425,7 +430,7 @@ struct ArticleRow: View {
                     Text(feed?.title ?? (article.feedId < 0 ? "Saved webpage" : "Feed")).fixedSize(horizontal: false, vertical: true)
                 }
                 HStack(spacing: 8) {
-                    if showDate && article.pubDate != nil { Text(article.date, style: .relative) }
+                    if showDate && article.pubDate != nil { Text(publicationAge) }
                     if article.starred { Image(systemName: "star.fill").foregroundStyle(.orange).accessibilityLabel("Starred") }
                 }
             }.font(.caption).foregroundStyle(palette.secondary)
@@ -436,7 +441,7 @@ struct ArticleRow: View {
                 Text(feed?.title ?? (article.feedId < 0 ? "Saved webpage" : "Feed")).lineLimit(1)
                 Spacer(minLength: 4)
                 if article.starred { Image(systemName: "star.fill").foregroundStyle(.orange).accessibilityLabel("Starred") }
-                if showDate && article.pubDate != nil { Text(article.date, style: .relative).lineLimit(1) }
+                if showDate && article.pubDate != nil { Text(publicationAge).lineLimit(1) }
             }.font(.system(design == .utility ? .caption2 : .caption, design: design == .utility ? .monospaced : .default)).foregroundStyle(palette.secondary)
         }
     }

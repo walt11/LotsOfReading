@@ -60,7 +60,11 @@ struct ArticleReader: View {
                     ToolbarItemGroup(placement: .bottomBar) {
                         Button { store.change(article, kind: .star, value: !article.starred) } label: { Image(systemName: article.starred ? "star.fill" : "star") }.accessibilityLabel(article.starred ? "Unstar" : "Star")
                         Spacer()
-                        Button { store.change(article, kind: .read, value: article.unread) } label: { Image(systemName: article.unread ? "envelope.open" : "envelope.badge") }.accessibilityLabel(article.unread ? "Mark read" : "Mark unread")
+                        Button { store.change(article, kind: .read, value: article.unread) } label: {
+                            Image(systemName: article.unread ? "envelope.badge" : "envelope.open")
+                        }
+                        .accessibilityLabel(article.unread ? "Mark read" : "Mark unread")
+                        .accessibilityValue(article.unread ? "Unread" : "Read")
                         Spacer()
                         Button { store.toggleSaved(article) } label: { Image(systemName: store.record(id).saved ? "bookmark.fill" : "bookmark") }.accessibilityLabel(store.record(id).saved ? "Remove from read later" : "Save for later")
                         Spacer()

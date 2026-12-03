@@ -145,6 +145,10 @@ final class ReaderUITests: XCTestCase {
         XCTAssertGreaterThan(markRead.frame.midX, app.windows.firstMatch.frame.width * 0.5)
         XCTAssertEqual(markRead.frame.midY, menu.frame.midY, accuracy: 2)
         XCTAssertLessThan(markRead.frame.midX, menu.frame.midX)
+        let list = app.collectionViews["Article list"]
+        XCTAssertTrue(list.exists)
+        XCTAssertEqual(list.frame.maxY, app.windows.firstMatch.frame.maxY, accuracy: 1)
+        XCTAssertTrue(list.frame.contains(menu.frame))
         capture("Updated article toolbar")
         search.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
@@ -223,6 +227,7 @@ final class ReaderUITests: XCTestCase {
         app.buttons["Cancel"].tap()
         app.buttons["List options"].tap(); app.buttons["Select articles"].tap()
         app.staticTexts["Your news. Your cloud. Your pace."].tap()
+        capture("Floating selection controls")
         app.buttons["Read (1)"].tap()
         XCTAssertFalse(app.staticTexts["Your news. Your cloud. Your pace."].exists)
         XCTAssertTrue(app.staticTexts["A little less scrolling, a little more reading"].exists)

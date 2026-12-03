@@ -145,6 +145,7 @@ struct LibraryView: View {
 }
 struct ArticleList: View {
     @EnvironmentObject private var store: NewsStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let selection: NewsSelection
     @AppStorage("appTheme") private var designRaw = AppTheme.classic.rawValue
     var design: AppDesign { (AppTheme(rawValue: designRaw) ?? .classic).design }
@@ -265,6 +266,10 @@ struct ArticleList: View {
                             .swipeActions(edge: .trailing) { Button { store.change(article, kind: .star, value: !article.starred) } label: { Label(article.starred ? "Unstar" : "Star", systemImage: article.starred ? "star.slash" : "star") }.tint(.orange) }
                     }
                 }.listStyle(.plain).themedScreen()
+                .accessibilityIdentifier("Article list")
+                // Let the final row scroll clear of the floating controls and home indicator.
+                .contentMargins(.bottom, selecting && dynamicTypeSize.isAccessibilitySize ? 184 : 112, for: .scrollContent)
+                .ignoresSafeArea(.container, edges: .bottom)
                 .overlay {
                     if articles.isEmpty {
                         if store.account?.isLocal == true && store.snapshot.feeds.isEmpty && search.isEmpty {
@@ -284,7 +289,9 @@ struct ArticleList: View {
                 .refreshable { await store.sync() }
                 .scrollDismissesKeyboard(.interactively)
             }
+            .overlay(alignment: .bottomTrailing) { floatingControls }
             .themedScreen()
+            .toolbar(.hidden, for: .bottomBar)
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: Int.self) { id in ArticleReader(articleID: id, articleIDs: readerOrder) }
             .sheet(isPresented: $settings) { SettingsView() }
@@ -299,30 +306,6 @@ struct ArticleList: View {
                     Button { searching = true; searchFocused = true } label: { Image(systemName: "magnifyingglass") }
                         .accessibilityLabel("Search articles")
                 }
-                ToolbarItemGroup(placement: .bottomBar) {
-                    if selecting {
-                        Button("Read (\(selected.count))") { markRead(articles.filter { selected.contains($0.id) }); selecting = false; selected = [] }.disabled(selected.isEmpty)
-                        Button("Done") { selecting = false; selected = [] }
-                    }
-                    Spacer()
-                    if store.syncing { ProgressView() }
-                    Button(action: markDisplayedRead) { Image(systemName: "checkmark.circle") }.accessibilityLabel("Mark all displayed articles as read").disabled(!articles.contains(where: \.unread))
-                    Menu {
-                        Button("Settings", systemImage: "gearshape") { settings = true }
-                        Button("Mark these articles read", systemImage: "checkmark.circle", action: markDisplayedRead).disabled(!articles.contains(where: \.unread))
-                        Button(selecting ? "Cancel selection" : "Select articles", systemImage: "checkmark.circle") { selecting.toggle(); selected = [] }
-                        Button("Save this search", systemImage: "line.3.horizontal.decrease.circle") { saveSearch = true }
-                        Button("Save a webpage", systemImage: "bookmark") { saveLink = true }
-                        Menu("Display options", systemImage: "slider.horizontal.3") {
-                            LayoutPicker()
-                            Toggle("Show muted and duplicate articles", isOn: $revealHidden)
-                            if allowsUnreadFilter { Toggle("Unread only", isOn: $unreadOnly) }
-                            Toggle("Oldest first", isOn: $oldestFirst)
-                        }
-                        Button("Mark older articles read", systemImage: "calendar") { bulkDate = true }
-                        Button(store.account?.isLocal == true ? "Refresh now" : "Sync now", systemImage: "arrow.triangle.2.circlepath") { Task { await store.sync() } }
-                    } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("List options")
-                }
             }
             .onChange(of: path) { _, value in if !value.isEmpty { searchFocused = false } }
             .task(id: undoToken) {
@@ -334,6 +317,79 @@ struct ArticleList: View {
             }
             .onDisappear(perform: dismissUndo)
         }.id(selection)
+    }
+    private var floatingControls: some View {
+        Group {
+            if selecting && dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .trailing, spacing: 12) {
+                    selectionControls
+                    listControls
+                }
+            } else {
+                HStack(spacing: 12) {
+                    if selecting { selectionControls }
+                    Spacer(minLength: 0)
+                    listControls
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
+    }
+    private var selectionControls: some View {
+        floatingCapsule {
+            HStack(spacing: 4) {
+                Button {
+                    markRead(articles.filter { selected.contains($0.id) })
+                    selecting = false; selected = []
+                } label: {
+                    Text("Read (\(selected.count))").padding(.horizontal, 8).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }.disabled(selected.isEmpty)
+                Button { selecting = false; selected = [] } label: {
+                    Text("Done").padding(.horizontal, 8).frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+                }
+            }
+            .font(.callout)
+            .buttonStyle(.borderless)
+        }
+    }
+    private var listControls: some View {
+        floatingCapsule {
+            HStack(spacing: 0) {
+                if store.syncing { ProgressView().frame(width: 44, height: 44).accessibilityLabel("Refreshing articles") }
+                Button(action: markDisplayedRead) {
+                    Image(systemName: "checkmark.circle").frame(width: 44, height: 44).contentShape(Rectangle())
+                }
+                .accessibilityLabel("Mark all displayed articles as read")
+                .disabled(!articles.contains(where: \.unread))
+                Menu {
+                    Button("Settings", systemImage: "gearshape") { settings = true }
+                    Button("Mark these articles read", systemImage: "checkmark.circle", action: markDisplayedRead).disabled(!articles.contains(where: \.unread))
+                    Button(selecting ? "Cancel selection" : "Select articles", systemImage: "checkmark.circle") { selecting.toggle(); selected = [] }
+                    Button("Save this search", systemImage: "line.3.horizontal.decrease.circle") { saveSearch = true }
+                    Button("Save a webpage", systemImage: "bookmark") { saveLink = true }
+                    Menu("Display options", systemImage: "slider.horizontal.3") {
+                        LayoutPicker()
+                        Toggle("Show muted and duplicate articles", isOn: $revealHidden)
+                        if allowsUnreadFilter { Toggle("Unread only", isOn: $unreadOnly) }
+                        Toggle("Oldest first", isOn: $oldestFirst)
+                    }
+                    Button("Mark older articles read", systemImage: "calendar") { bulkDate = true }
+                    Button(store.account?.isLocal == true ? "Refresh now" : "Sync now", systemImage: "arrow.triangle.2.circlepath") { Task { await store.sync() } }
+                } label: {
+                    Image(systemName: "ellipsis.circle").frame(width: 44, height: 44).contentShape(Rectangle())
+                }.accessibilityLabel("List options")
+            }
+            .font(.system(size: 22))
+            .buttonStyle(.borderless)
+        }
+    }
+    private func floatingCapsule<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content()
+            .padding(4)
+            .background(.regularMaterial, in: Capsule())
+            .overlay { Capsule().strokeBorder((AppTheme(rawValue: designRaw) ?? .classic).palette.text.opacity(0.1), lineWidth: 0.5) }
+            .shadow(color: .black.opacity(0.12), radius: 8, y: 3)
     }
     @ViewBuilder private func articleLink(_ article: Article) -> some View {
         if selecting {

@@ -45,7 +45,7 @@ struct ArticleReader: View {
                             })
                         articleControls(article)
                     }
-                    .padding(.bottom, min(14, geometry.safeAreaInsets.bottom))
+                    .padding(.bottom, min(24, geometry.safeAreaInsets.bottom))
                     .ignoresSafeArea(.container, edges: .bottom)
                 }
                 .navigationTitle(store.snapshot.feeds.first { $0.id == article.feedId }?.title ?? "Read later")

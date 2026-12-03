@@ -71,6 +71,7 @@ struct LibraryView: View {
     @State private var settings = false
     @State private var add = false
     @Environment(\.scenePhase) private var phase
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage("refreshOnOpening") private var refreshOnOpening = true
     @AppStorage("refreshOnReturn") private var refreshOnReturn = true
     @State private var wasBackgrounded = false
@@ -112,12 +113,20 @@ struct LibraryView: View {
                 }.themedRows()
             }
             .themedScreen()
+            .toolbar(removing: .sidebarToggle)
             .navigationTitle("News")
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) { Button { settings = true } label: { Image(systemName: "gearshape").foregroundStyle(.tint) }.accessibilityLabel("Settings") }
                 ToolbarItem(placement: .primaryAction) { Button { add = true } label: { Image(systemName: "plus").foregroundStyle(.tint) }.accessibilityLabel("Add subscription").disabled(store.demo) }
             }
-        } detail: { ArticleList(selection: selection ?? .unread) }
+        } detail: {
+            ArticleList(selection: selection ?? .unread, showLibrary: {
+                withAnimation {
+                    if sizeClass == .compact { selection = nil; visibility = .all }
+                    else { visibility = visibility == .all ? .detailOnly : .all }
+                }
+            })
+        }
         .sheet(isPresented: $settings) { SettingsView() }
         .sheet(isPresented: $add) { AddSubscriptionView() }
         .task { if refreshOnOpening { await store.sync() } }
@@ -130,7 +139,7 @@ struct LibraryView: View {
         }
     }
     func nav(_ title: String, icon: String, value: NewsSelection, count: Int) -> some View {
-        NavigationLink(value: value) { HStack { Label(title, systemImage: icon); Spacer(); Text(count.formatted()).foregroundStyle(.secondary).font(.callout.monospacedDigit()) } }
+        NavigationLink(value: value) { HStack { Label(title, systemImage: icon); Spacer(); Text(count.formatted()).foregroundStyle(.secondary).font(.callout.monospacedDigit()) } }.accessibilityIdentifier(title)
     }
     func feedRow(_ feed: Feed) -> some View {
         NavigationLink(value: NewsSelection.feed(feed.id)) {
@@ -149,6 +158,8 @@ struct ArticleList: View {
     @AppStorage("accentColorHex") private var accent = AppAccent.defaultHex
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let selection: NewsSelection
+    var showLibrary: () -> Void
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage("appTheme") private var designRaw = AppTheme.classic.rawValue
     var design: AppDesign { (AppTheme(rawValue: designRaw) ?? .classic).design }
     @State private var search = ""
@@ -295,7 +306,20 @@ struct ArticleList: View {
             .themedScreen()
             .toolbar(.hidden, for: .bottomBar)
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: Int.self) { id in ArticleReader(articleID: id, articleIDs: readerOrder) }
+            .navigationBarBackButtonHidden()
+            .toolbar(removing: .sidebarToggle)
+            .readingBackGesture(perform: showLibrary)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: showLibrary) {
+                        Image(systemName: sizeClass == .compact ? "chevron.backward" : "sidebar.left")
+                            .foregroundStyle(.tint)
+                    }.accessibilityLabel("Show feeds")
+                }
+            }
+            .navigationDestination(for: Int.self) { id in
+                ArticleReader(articleID: id, articleIDs: readerOrder).accentedBackNavigation()
+            }
             .sheet(isPresented: $settings) { SettingsView() }
             .sheet(isPresented: $addingLocalFeed) { AddSubscriptionView() }
             .sheet(isPresented: $importingLocalFeeds) { NavigationStack { SubscriptionSettingsView().toolbar { Button("Done") { importingLocalFeeds = false } } } }

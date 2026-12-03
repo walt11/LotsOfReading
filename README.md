@@ -16,7 +16,7 @@ The server connection requires HTTPS with a trusted certificate. Credentials use
 
 - Unread-first reading with All, Today, Starred, feed, and folder views; thumbnails and feed favicons.
 - Five list layouts and exactly five full themes: Light, Dark, Paper, Slate, Editorial. Theme changes update open settings immediately.
-- A custom accent color picker, quick color choices, and reset to blue. Your accent applies to controls, unread markers, feed placeholders, and article links, and is saved independently of the theme.
+- A custom accent color picker, quick color choices, and reset to blue. Your accent applies to controls, back arrows, sidebar icons, unread markers, feed placeholders, and article links, and is saved independently of the theme.
 - Search at the top right; mark-read and options at the bottom right. Immediate bulk-read with a six-second Undo banner.
 - Selection-based bulk-read, mark above/below an article, and mark before a chosen date.
 - Full-article extraction on the device using Mozilla Readability and libxml2. Per-feed choice of feed text, full article, or original website.

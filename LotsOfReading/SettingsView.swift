@@ -11,7 +11,7 @@ struct SettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    NavigationLink { AccountsView() } label: {
+                    NavigationLink { AccountsView().accentedBackNavigation() } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "person.crop.circle.fill").font(.largeTitle).foregroundStyle(.tint)
                             VStack(alignment: .leading, spacing: 4) {
@@ -22,16 +22,16 @@ struct SettingsView: View {
                     }
                 }.themedRows()
                 Section("Make it yours") {
-                    NavigationLink { ThemeChooser() } label: { SettingLabel("App theme", icon: "paintpalette", detail: (AppTheme(rawValue: theme) ?? .classic).title) }.accessibilityIdentifier("App theme")
-                    NavigationLink { AccentColorSettingsView() } label: { SettingLabel("Accent color", icon: "paintbrush.pointed", detail: AppAccent.name(accent)) }.accessibilityIdentifier("Accent color")
-                    NavigationLink { AppearanceSettingsView() } label: { SettingLabel("Article list", icon: "list.bullet.rectangle") }
-                    NavigationLink { ReadingSettingsView() } label: { SettingLabel("Reading", icon: "book") }
+                    NavigationLink { ThemeChooser().accentedBackNavigation() } label: { SettingLabel("App theme", icon: "paintpalette", detail: (AppTheme(rawValue: theme) ?? .classic).title) }.accessibilityIdentifier("App theme")
+                    NavigationLink { AccentColorSettingsView().accentedBackNavigation() } label: { SettingLabel("Accent color", icon: "paintbrush.pointed", detail: AppAccent.name(accent)) }.accessibilityIdentifier("Accent color")
+                    NavigationLink { AppearanceSettingsView().accentedBackNavigation() } label: { SettingLabel("Article list", icon: "list.bullet.rectangle") }
+                    NavigationLink { ReadingSettingsView().accentedBackNavigation() } label: { SettingLabel("Reading", icon: "book") }
                 }.themedRows()
                 Section("Your library") {
-                    NavigationLink { SubscriptionSettingsView() } label: { SettingLabel("Subscriptions & OPML", icon: "dot.radiowaves.left.and.right") }
-                    NavigationLink { SmartViewsSettingsView() } label: { SettingLabel("Saved searches & filters", icon: "line.3.horizontal.decrease.circle") }
-                    NavigationLink { SyncSettingsView() } label: { SettingLabel("Sync & offline", icon: "arrow.triangle.2.circlepath") }
-                    NavigationLink { NotificationSettingsView() } label: { SettingLabel("Notifications", icon: "bell") }
+                    NavigationLink { SubscriptionSettingsView().accentedBackNavigation() } label: { SettingLabel("Subscriptions & OPML", icon: "dot.radiowaves.left.and.right") }
+                    NavigationLink { SmartViewsSettingsView().accentedBackNavigation() } label: { SettingLabel("Saved searches & filters", icon: "line.3.horizontal.decrease.circle") }
+                    NavigationLink { SyncSettingsView().accentedBackNavigation() } label: { SettingLabel("Sync & offline", icon: "arrow.triangle.2.circlepath") }
+                    NavigationLink { NotificationSettingsView().accentedBackNavigation() } label: { SettingLabel("Notifications", icon: "bell") }
                 }.themedRows()
                 Section {
                     Text("LotsOfReading\nAn independent RSS and Atom reader, with FreshRSS and Nextcloud News sync.").font(.footnote).foregroundStyle(.secondary)
@@ -44,7 +44,7 @@ struct SettingsView: View {
                     Link(destination: URL(string: "mailto:LotsOfReading@jwalter.net")!) {
                         SettingLabel("Contact support", icon: "envelope")
                     }
-                    NavigationLink { AcknowledgmentsView() } label: {
+                    NavigationLink { AcknowledgmentsView().accentedBackNavigation() } label: {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Credits & licenses")
                             Text("Mozilla Readability")
@@ -82,7 +82,7 @@ struct AcknowledgmentsView: View {
                             Text(copyright)
                             if !license.isEmpty { Divider(); Text(license) }
                         }.font(.footnote).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding()
-                    }.themedScreen().navigationTitle("Mozilla Readability").navigationBarTitleDisplayMode(.inline)
+                    }.themedScreen().accentedBackNavigation().navigationTitle("Mozilla Readability").navigationBarTitleDisplayMode(.inline)
                 }
             }.themedRows()
         }.themedScreen().navigationTitle("Credits & licenses").navigationBarTitleDisplayMode(.inline)
@@ -178,8 +178,8 @@ struct SubscriptionSettingsView: View {
     var body: some View {
         Form {
             Section {
-                NavigationLink("Manage feeds") { ManageSubscriptionsView() }
-                NavigationLink("Manage folders") { ManageFoldersView() }
+                NavigationLink("Manage feeds") { ManageSubscriptionsView().accentedBackNavigation() }
+                NavigationLink("Manage folders") { ManageFoldersView().accentedBackNavigation() }
             }.themedRows()
             Section {
                 Button("Import subscriptions (OPML)", systemImage: "square.and.arrow.down") { importing = true }.disabled(store.demo)
@@ -304,7 +304,7 @@ struct ManageSubscriptionsView: View {
     var body: some View {
         List {
             ForEach(store.snapshot.feeds.filter { search.isEmpty || $0.title.localizedCaseInsensitiveContains(search) }.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }) { feed in
-                NavigationLink { EditSubscriptionView(feed: feed) } label: {
+                NavigationLink { EditSubscriptionView(feed: feed).accentedBackNavigation() } label: {
                     HStack(spacing: 12) { FeedIcon(feed: feed, size: 28); VStack(alignment: .leading) { Text(feed.title); Text(store.snapshot.folders.first { $0.id == feed.folderId }?.name ?? "No folder").font(.caption).foregroundStyle(.secondary) } }
                 }.themedRows()
             }
@@ -367,7 +367,7 @@ struct ManageFoldersView: View {
     @State private var busy = false
     var body: some View {
         Form {
-            Section("Folders") { ForEach(store.snapshot.folders) { folder in NavigationLink(folder.name) { FolderEditor(folder: folder) } } }.themedRows()
+            Section("Folders") { ForEach(store.snapshot.folders) { folder in NavigationLink(folder.name) { FolderEditor(folder: folder).accentedBackNavigation() } } }.themedRows()
             Section("New folder") {
                 TextField("Folder name", text: $name)
                 if store.account?.service == "freshrss" { Picker("Move a feed into this folder", selection: $firstFeed) { Text("Choose feed").tag(0); ForEach(store.snapshot.feeds) { Text($0.title).tag($0.id) } } }

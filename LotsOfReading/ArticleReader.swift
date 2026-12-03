@@ -39,8 +39,8 @@ struct ArticleReader: View {
                         ReaderHTML(article: article, html: loadedHTML ?? article.body ?? "", fontSize: size * textScale, dark: colorScheme == .dark, serif: serif, initialProgress: initialProgress, bottomInset: controlsHeight + geometry.safeAreaInsets.bottom + 16, progress: $progress)
                             .id(id)
                             .ignoresSafeArea(.container, edges: .bottom)
-                            .simultaneousGesture(DragGesture(minimumDistance: 70).onEnded { value in
-                                if abs(value.translation.width) > abs(value.translation.height) * 2 {
+                            .simultaneousGesture(DragGesture(minimumDistance: 70, coordinateSpace: .global).onEnded { value in
+                                if value.startLocation.x > geometry.frame(in: .global).minX + 24 && abs(value.translation.width) > abs(value.translation.height) * 2 {
                                     if value.translation.width < 0 && canNext { navigate(1) }
                                     if value.translation.width > 0 && canPrevious { navigate(-1) }
                                 }

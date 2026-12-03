@@ -197,7 +197,7 @@ final class ReaderUITests: XCTestCase {
         capture("Offline settings")
     }
     func testReaderNavigationAndTags() {
-        let app = launch(["-appTheme", "classic"])
+        let app = launch(["-appTheme", "classic", "-accentColorHex", "#AF52DE"])
         app.staticTexts["Your news. Your cloud. Your pace."].tap()
         let next = app.buttons["Next article"]
         XCTAssertTrue(next.waitForExistence(timeout: 5)); XCTAssertTrue(next.isEnabled)
@@ -231,6 +231,37 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Nextcloud Blog"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.webViews.staticTexts["A home for every feed"].waitForExistence(timeout: 15))
         capture("Reader navigation")
+    }
+    func testAccentNavigationAndBackGesture() {
+        let app = launch(["-appTheme", "classic", "-accentColorHex", "#AF52DE"])
+        capture("Accent list navigation")
+        app.navigationBars["Unread"].buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
+        capture("Accent feed navigation")
+        app.buttons["All articles"].tap()
+        XCTAssertTrue(app.navigationBars["All articles"].waitForExistence(timeout: 5))
+        // Swipe back starts at the screen edge, rather than the iPad split-view divider.
+        if app.buttons["Settings"].exists {
+            app.navigationBars["All articles"].buttons["Show feeds"].tap()
+            XCTAssertFalse(app.buttons["Settings"].exists)
+        }
+        app.staticTexts["Your news. Your cloud. Your pace."].tap()
+        XCTAssertTrue(app.navigationBars["Nextcloud Blog"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.webViews.staticTexts["A home for every feed"].waitForExistence(timeout: 15))
+        capture("Accent article navigation")
+        app.navigationBars["Nextcloud Blog"].buttons["Back"].tap()
+        XCTAssertTrue(app.navigationBars["All articles"].waitForExistence(timeout: 5))
+        app.staticTexts["Your news. Your cloud. Your pace."].tap()
+        XCTAssertTrue(app.navigationBars["Nextcloud Blog"].waitForExistence(timeout: 5))
+        let reader = app.webViews.firstMatch
+        reader.coordinate(withNormalizedOffset: CGVector(dx: 0.002, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: reader.coordinate(withNormalizedOffset: CGVector(dx: 0.85, dy: 0.5)))
+        if app.windows.firstMatch.frame.width >= 600 {
+            // iPad reserves the screen edge for revealing the feed sidebar.
+            XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
+        } else {
+            XCTAssertTrue(app.navigationBars["All articles"].waitForExistence(timeout: 5))
+        }
     }
     func testSavedSearchAndSelectiveBulkRead() {
         let app = launch(["-appTheme", "classic"])
@@ -280,11 +311,12 @@ final class ReaderUITests: XCTestCase {
         app.buttons["Accent color"].tap()
         XCTAssertTrue(app.buttons["Purple accent"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Purple accent"].isSelected)
-        app.descendants(matching: .any)["Custom accent color"].firstMatch.tap()
+        app.buttons["Custom accent color"].coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["Grid"].waitForExistence(timeout: 5))
         capture("Full accent color picker")
         app.cells["black 0"].tap()
-        app.buttons["close"].tap()
+        if app.buttons["close"].exists { app.buttons["close"].tap() }
+        else { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.7)).tap() }
         XCTAssertTrue(app.buttons["Reset to blue"].waitForExistence(timeout: 5))
         capture("Custom color selected")
         app.navigationBars.buttons.element(boundBy: 0).tap()

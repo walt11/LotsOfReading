@@ -53,7 +53,7 @@ Background refresh and selected-feed/topic notifications are opt-in. Notificatio
 
 Notes, tags, read-later links, filters, and saved searches are local to this device and account; they are not synced through FreshRSS or Nextcloud. Full-text extraction depends on accessible server-rendered HTML and falls back to feed text when extraction fails. It does not bypass login or subscription requirements. Audio enclosures open externally; audio downloads and an embedded podcast player are not included. There are no AI features, summaries, or translation services.
 
-The app icon is a white newspaper with heavy sans-serif “LoR” lettering on black. Its production asset is `LotsOfReading/Assets.xcassets/AppIcon.appiconset/AppIcon.png`.
+The app icon is a white folded newspaper with heavy sans-serif “LoR” lettering on black. Its production asset is `LotsOfReading/Assets.xcassets/AppIconFolded.appiconset/AppIcon.png`.
 
 ## Build and test
 

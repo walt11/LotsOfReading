@@ -10,17 +10,10 @@ struct FeedOptions: Codable {
     var mustRead = false
     var notify = false
 }
-struct Annotation: Codable, Identifiable, Hashable {
-    var id = UUID()
-    var quote = ""
-    var note = ""
-    var created = Date()
-}
 struct ReadingRecord: Codable {
     var lastOpened: Date?
     var progress = 0.0
     var saved = false
-    var annotations: [Annotation] = []
     var tags: [String] = []
 }
 struct SavedSearch: Codable, Identifiable {
@@ -103,18 +96,5 @@ extension NewsStore {
             var record = value.records[article.id] ?? ReadingRecord(); record.saved.toggle(); value.records[article.id] = record
             if record.saved, !value.savedArticles.contains(where: { $0.id == article.id }) { value.savedArticles.append(article) }
         }
-    }
-    func addAnnotation(_ annotation: Annotation, article: Article) {
-        editLocal { value in
-            var record = value.records[article.id] ?? ReadingRecord(); record.annotations.append(annotation); value.records[article.id] = record
-            if !value.savedArticles.contains(where: { $0.id == article.id }) { value.savedArticles.append(article) }
-        }
-    }
-    var annotationExport: String {
-        allArticles.filter { !record($0.id).annotations.isEmpty }.map { article in
-            "# \(article.headline)\n\n\(article.url ?? "")\n\n" + record(article.id).annotations.map { note in
-                (note.quote.isEmpty ? "" : "> " + note.quote.replacingOccurrences(of: "\n", with: "\n> ") + "\n\n") + note.note
-            }.joined(separator: "\n\n")
-        }.joined(separator: "\n\n---\n\n")
     }
 }

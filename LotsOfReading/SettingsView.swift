@@ -182,7 +182,7 @@ struct SubscriptionSettingsView: View {
             Section {
                 Button("Import subscriptions (OPML)", systemImage: "square.and.arrow.down") { importing = true }.disabled(store.demo)
                 Button("Export subscriptions (OPML)", systemImage: "square.and.arrow.up") { exporting = true }
-            } header: { Text("Import & export") } footer: { Text("OPML includes feed addresses and folders. It does not include articles, passwords, read status, or notes.") }.themedRows()
+            } header: { Text("Import & export") } footer: { Text("OPML includes feed addresses and folders. It does not include articles, passwords, read status, or tags.") }.themedRows()
             if let error { Section { Text(error).foregroundStyle(.red) }.themedRows() }
         }.themedScreen().navigationTitle("Subscriptions & OPML").navigationBarTitleDisplayMode(.inline)
         .fileExporter(isPresented: $exporting, document: SubscriptionDocument(snapshot: store.snapshot), contentType: .xml, defaultFilename: "LotsOfReading.opml") { result in if case .failure(let error) = result { self.error = error.localizedDescription } }
@@ -249,7 +249,7 @@ struct AccountsView: View {
             Section { Button(store.demo ? "Leave demo" : "Remove current account", role: .destructive) { removing = true } }.themedRows()
         }.themedScreen().navigationTitle("Accounts")
         .sheet(isPresented: $adding) { LoginView(addingAccount: true) }
-        .confirmationDialog(store.demo ? "Leave demo?" : store.account?.isLocal == true ? "Delete this local library? Its subscriptions, articles, favorites, and notes will be removed. Export OPML first to keep a copy of your subscriptions." : "Remove this account from this device? Its downloaded articles, notes, and unsynced changes will be removed.", isPresented: $removing, titleVisibility: .visible) { Button(store.demo ? "Leave demo" : "Remove account", role: .destructive) { store.signOut() } }
+        .confirmationDialog(store.demo ? "Leave demo?" : store.account?.isLocal == true ? "Delete this local library? Its subscriptions, articles, favorites, and tags will be removed. Export OPML first to keep a copy of your subscriptions." : "Remove this account from this device? Its downloaded articles, tags, and unsynced changes will be removed.", isPresented: $removing, titleVisibility: .visible) { Button(store.demo ? "Leave demo" : "Remove account", role: .destructive) { store.signOut() } }
     }
 }
 struct NotificationSettingsView: View {

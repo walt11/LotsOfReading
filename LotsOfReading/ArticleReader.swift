@@ -15,8 +15,7 @@ struct ArticleReader: View {
     @State private var loadedHTML: String?
     @State private var loadError: String?
     @State private var loading = false
-    @State private var selection = ""
-    @State private var annotations = false
+    @State private var showTags = false
     @State private var textSettings = false
     @State private var speechControls = false
     @State private var website = false
@@ -38,7 +37,7 @@ struct ArticleReader: View {
                 VStack(spacing: 0) {
                     if loading { ProgressView("Loading full article…").font(.caption).padding(8) }
                     if let loadError { HStack { Text(loadError).font(.caption); Spacer(); Button("Retry") { Task { await load(article) } } }.padding().background(.orange.opacity(0.1)) }
-                    ReaderHTML(article: article, html: loadedHTML ?? article.body ?? "", fontSize: size * textScale, dark: colorScheme == .dark, serif: serif, initialProgress: initialProgress, annotations: store.record(id).annotations, progress: $progress, selection: $selection)
+                    ReaderHTML(article: article, html: loadedHTML ?? article.body ?? "", fontSize: size * textScale, dark: colorScheme == .dark, serif: serif, initialProgress: initialProgress, progress: $progress)
                         .id(id)
                         .simultaneousGesture(DragGesture(minimumDistance: 70).onEnded { value in
                             if abs(value.translation.width) > abs(value.translation.height) * 2 {
@@ -74,7 +73,7 @@ struct ArticleReader: View {
                             Picker("Article source", selection: $mode) { ForEach(ReaderMode.allCases) { Text($0.title).tag($0) } }
                             Button("Remember source for this feed", systemImage: "checkmark") { var options = store.options(article.feedId); options.mode = mode; store.setOptions(options, feedID: article.feedId) }.disabled(article.feedId < 0)
                             Button("Text & reading", systemImage: "textformat.size") { textSettings = true }
-                            Button("Highlights & notes", systemImage: "highlighter") { annotations = true }
+                            Button("Tags", systemImage: "tag") { showTags = true }
                             Button("Open original", systemImage: "safari") { website = true }.disabled(WebContent.validURL(article.url) == nil)
                             if let url = WebContent.validURL(article.enclosureLink), article.enclosureMime?.hasPrefix("audio/") == true { Link("Listen to episode", destination: url) }
                         } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Article options")
@@ -85,14 +84,14 @@ struct ArticleReader: View {
                 }
                 .task(id: id) {
                     owner = store.contextID
-                    initialProgress = store.record(id).progress; progress = initialProgress; selection = ""
+                    initialProgress = store.record(id).progress; progress = initialProgress
                     mode = article.feedId < 0 ? .fullText : store.options(article.feedId).mode
                     store.opened(article)
                     if markReadOnOpen && article.unread { store.change(article, kind: .read, value: true) }
                     await load(article)
                 }
                 .onChange(of: mode) { _, _ in Task { await load(article) } }
-                .sheet(isPresented: $annotations) { AnnotationView(article: article, selectedText: selection) }
+                .sheet(isPresented: $showTags) { ArticleTagsView(article: article) }
                 .sheet(isPresented: $website) { if let url = WebContent.validURL(article.url) { SafariView(url: url) } }
                 .sheet(isPresented: $speechControls) {
                     SpeechControls(speech: speech, title: article.headline, text: (loadedHTML ?? article.body ?? "").plainText, remaining: Array(articleIDs.dropFirst(position + 1)).compactMap { nextID in store.allArticles.first { $0.id == nextID } })
@@ -141,28 +140,23 @@ struct ReaderHTML: UIViewRepresentable {
     let dark: Bool
     var serif = false
     var initialProgress = 0.0
-    var annotations: [Annotation] = []
     @Binding var progress: Double
-    @Binding var selection: String
     func makeCoordinator() -> Coordinator { Coordinator(self) }
     func makeUIView(context: Context) -> WKWebView {
         let configuration = WKWebViewConfiguration()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         configuration.websiteDataStore = .nonPersistent()
         configuration.setURLSchemeHandler(OfflineImageHandler(), forURLScheme: "lor-image")
-        configuration.userContentController.add(context.coordinator, name: "selection")
-        configuration.userContentController.addUserScript(WKUserScript(source: "document.addEventListener('selectionchange', function(){window.webkit.messageHandlers.selection.postMessage(window.getSelection().toString());});", injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let view = WKWebView(frame: .zero, configuration: configuration)
         view.navigationDelegate = context.coordinator; view.scrollView.delegate = context.coordinator
         view.isOpaque = false; return view
     }
     static func dismantleUIView(_ view: WKWebView, coordinator: Coordinator) {
-        view.configuration.userContentController.removeScriptMessageHandler(forName: "selection")
         view.navigationDelegate = nil; view.scrollView.delegate = nil
     }
     func updateUIView(_ view: WKWebView, context: Context) {
         context.coordinator.parent = self
-        let key = "\(article.id)-\(html.hashValue)-\(fontSize)-\(dark)-\(serif)-\(theme)-\(annotations.hashValue)"
+        let key = "\(article.id)-\(html.hashValue)-\(fontSize)-\(dark)-\(serif)-\(theme)"
         guard context.coordinator.key != key else { return }
         context.coordinator.restore = context.coordinator.key.isEmpty ? initialProgress : progress
         context.coordinator.key = key; context.coordinator.loading = true
@@ -171,33 +165,27 @@ struct ReaderHTML: UIViewRepresentable {
         let title = escape(article.headline)
         let byline = escape([article.author, article.pubDate == nil ? nil : article.date.formatted(date: .abbreviated, time: .shortened)].compactMap { $0 }.joined(separator: " · "))
         let document = """
-        <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: lor-image: data:; style-src 'unsafe-inline'; font-src 'none'; form-action 'none'; base-uri 'none'"><style>:root{color-scheme:\(dark ? "dark" : "light")}body{font-family:\(serif ? "Georgia,serif" : "-apple-system,system-ui");font-size:\(fontSize)px;line-height:1.65;color:\(palette.textHex);background:\(palette.backgroundHex);margin:24px auto;padding:0 24px;max-width:700px;overflow-wrap:anywhere}h1{font-size:1.7em;line-height:1.2;letter-spacing:-.025em}header p{font-size:13px;color:\(palette.secondaryHex);margin-bottom:32px}img{max-width:100%;height:auto;border-radius:8px}a{color:\(palette.accentHex)}pre{overflow:auto}blockquote{border-left:3px solid \(palette.accentHex);margin-left:0;padding-left:18px;color:\(palette.secondaryHex)}table{max-width:100%;display:block;overflow:auto}mark{background:#ffe58a;color:#191919}\((AppTheme(rawValue: theme) ?? .classic).design.css)\(serif ? "body{font-family:Georgia,serif}" : "")</style></head><body><header><h1>\(title)</h1><p>\(byline)</p></header><main>\(html)</main></body></html>
+        <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: lor-image: data:; style-src 'unsafe-inline'; font-src 'none'; form-action 'none'; base-uri 'none'"><style>:root{color-scheme:\(dark ? "dark" : "light")}body{font-family:\(serif ? "Georgia,serif" : "-apple-system,system-ui");font-size:\(fontSize)px;line-height:1.65;color:\(palette.textHex);background:\(palette.backgroundHex);margin:24px auto;padding:0 24px;max-width:700px;overflow-wrap:anywhere}h1{font-size:1.7em;line-height:1.2;letter-spacing:-.025em}header p{font-size:13px;color:\(palette.secondaryHex);margin-bottom:32px}img{max-width:100%;height:auto;border-radius:8px}a{color:\(palette.accentHex)}pre{overflow:auto}blockquote{border-left:3px solid \(palette.accentHex);margin-left:0;padding-left:18px;color:\(palette.secondaryHex)}table{max-width:100%;display:block;overflow:auto}\((AppTheme(rawValue: theme) ?? .classic).design.css)\(serif ? "body{font-family:Georgia,serif}" : "")</style></head><body><header><h1>\(title)</h1><p>\(byline)</p></header><main>\(html)</main></body></html>
         """
         context.coordinator.baseURL = WebContent.validURL(article.url)
         view.loadHTMLString(document, baseURL: context.coordinator.baseURL)
     }
     func escape(_ text: String) -> String { text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\"", with: "&quot;") }
-    class Coordinator: NSObject, WKNavigationDelegate, UIScrollViewDelegate, WKScriptMessageHandler {
+    class Coordinator: NSObject, WKNavigationDelegate, UIScrollViewDelegate {
         var parent: ReaderHTML
         var key = "", baseURL: URL?, restore = 0.0, loading = true
         init(_ parent: ReaderHTML) { self.parent = parent }
-        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) { if let text = message.body as? String { parent.selection = text } }
         func scrollViewDidScroll(_ scrollView: UIScrollView) {
             guard !loading else { return }
             let height = scrollView.contentSize.height - scrollView.bounds.height
             parent.progress = height > 0 ? min(1, max(0, scrollView.contentOffset.y / height)) : 1
         }
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            let quotes = parent.annotations.map(\.quote).filter { !$0.isEmpty }
-            let json = String(data: (try? JSONEncoder().encode(quotes)) ?? Data("[]".utf8), encoding: .utf8) ?? "[]"
-            webView.evaluateJavaScript("""
-            (function(){ var quotes=\(json); quotes.forEach(function(q){ var walker=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT); var nodes=[],n; while(n=walker.nextNode())nodes.push(n); nodes.forEach(function(node){var i=node.textContent.indexOf(q); if(i>=0 && node.parentNode.tagName!=='MARK'){var range=document.createRange();range.setStart(node,i);range.setEnd(node,i+q.length);var mark=document.createElement('mark');range.surroundContents(mark);}});}); })();
-            """) { _, _ in
-                let height = max(0, webView.scrollView.contentSize.height - webView.scrollView.bounds.height)
-                webView.scrollView.setContentOffset(CGPoint(x: 0, y: height * self.restore), animated: false)
-                self.loading = false
-            }
+            let height = max(0, webView.scrollView.contentSize.height - webView.scrollView.bounds.height)
+            webView.scrollView.setContentOffset(CGPoint(x: 0, y: height * restore), animated: false)
+            loading = false
         }
+
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             if navigationAction.navigationType == .linkActivated {
                 if let url = navigationAction.request.url, WebContent.validURL(url.absoluteString) != nil { UIApplication.shared.open(url) }
@@ -268,39 +256,37 @@ struct SpeechControls: View {
         }
     }
 }
-struct AnnotationView: View {
+struct ArticleTagsView: View {
     @EnvironmentObject private var store: NewsStore
     @Environment(\.dismiss) private var dismiss
     let article: Article
-    let selectedText: String
-    @State private var quote = ""
-    @State private var note = ""
     @State private var tags = ""
-    @State private var composing = true
-    @FocusState private var editing: Bool
     var body: some View {
         NavigationStack {
             Form {
                 Section {
-                    DisclosureGroup("Add highlight or note", isExpanded: $composing) {
-                        TextField("Highlighted passage", text: $quote, axis: .vertical).lineLimit(2...6).focused($editing)
-                        TextField("Add a note", text: $note, axis: .vertical).lineLimit(2...6).focused($editing)
-                        Button("Save highlight or note") { store.addAnnotation(Annotation(quote: quote, note: note), article: article); quote = ""; note = ""; editing = false; composing = false }.disabled(quote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                    }
-                } header: { Text("New annotation") } footer: { Text("Select text in the article before opening this page to capture a passage. Notes and highlights are stored on this device.") }.themedRows()
-                Section("Tags") {
                     TextField("Comma-separated tags", text: $tags)
-                    Button("Save tags") { store.editLocal { value in var record = value.records[article.id] ?? ReadingRecord(); record.tags = Array(Set(tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })).sorted(); value.records[article.id] = record } }
+                } footer: {
+                    Text("Separate tags with commas. Use tags to find articles in saved searches.")
                 }.themedRows()
-                Section("Saved annotations") {
-                    ForEach(store.record(article.id).annotations) { annotation in
-                        VStack(alignment: .leading, spacing: 8) { if !annotation.quote.isEmpty { Text(annotation.quote).padding(8).background(.yellow.opacity(0.2)) }; if !annotation.note.isEmpty { Text(annotation.note) } }
-                            .swipeActions { Button("Delete", role: .destructive) { store.editLocal { $0.records[article.id]?.annotations.removeAll { $0.id == annotation.id } } } }
-                    }
-                    ShareLink("Export annotations", item: store.annotationExport).disabled(store.record(article.id).annotations.isEmpty)
-                }.themedRows()
-            }.themedScreen().navigationTitle("Highlights & notes").navigationBarTitleDisplayMode(.inline).toolbar { Button("Done") { dismiss() } }
-            .onAppear { quote = selectedText; tags = store.record(article.id).tags.joined(separator: ", "); composing = !selectedText.isEmpty || store.record(article.id).annotations.isEmpty }
+            }
+            .themedScreen()
+            .navigationTitle("Tags")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        store.editLocal { value in
+                            var record = value.records[article.id] ?? ReadingRecord()
+                            record.tags = Array(Set(tags.split(separator: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty })).sorted()
+                            value.records[article.id] = record
+                        }
+                        dismiss()
+                    }.accessibilityLabel("Save tags")
+                }
+            }
+            .onAppear { tags = store.record(article.id).tags.joined(separator: ", ") }
         }
     }
 }

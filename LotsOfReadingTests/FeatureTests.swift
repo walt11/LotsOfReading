@@ -44,7 +44,20 @@ final class FeatureTests: XCTestCase {
         let json = #"{"feeds":[],"folders":[],"articles":[],"pending":[]}"#
         XCTAssertNil(try JSONDecoder().decode(Snapshot.self, from: Data(json.utf8)).local)
     }
-    @MainActor func testAccountsKeepNotesAndPendingEditsIsolated() throws {
+    func testLegacyReadingRecordPreservesSavedStateAndTags() throws {
+        let json = #"{"lastOpened":800000000,"progress":0.65,"saved":true,"tags":["Research"],"annotations":[{"id":"08615C55-4223-4535-B0AD-3684FD7B3BBC","quote":"A passage","note":"Remember this","created":800000000}]}"#
+        let record = try JSONDecoder().decode(ReadingRecord.self, from: Data(json.utf8))
+        XCTAssertEqual(record.lastOpened, Date(timeIntervalSinceReferenceDate: 800000000))
+        XCTAssertEqual(record.progress, 0.65)
+        XCTAssertTrue(record.saved)
+        XCTAssertEqual(record.tags, ["Research"])
+        let restored = try JSONDecoder().decode(ReadingRecord.self, from: JSONEncoder().encode(record))
+        XCTAssertEqual(restored.lastOpened, record.lastOpened)
+        XCTAssertEqual(restored.progress, record.progress)
+        XCTAssertEqual(restored.saved, record.saved)
+        XCTAssertEqual(restored.tags, record.tags)
+    }
+    @MainActor func testAccountsKeepReadingStateAndPendingEditsIsolated() throws {
         let cache = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".json")
         let store = NewsStore(restoreAccount: false, cacheURL: cache)
         let a = try Account.make(server: "https://one.example", username: "reader", password: "secret")
@@ -54,13 +67,17 @@ final class FeatureTests: XCTestCase {
         let article = Article(id: 1, feedId: 1, title: "A story", unread: true, starred: false)
         store.snapshot.articles = [article]
         store.snapshot.pending = [Mutation(articleId: 1, kind: .read, value: true)]
-        store.addAnnotation(Annotation(quote: "A passage", note: "A note"), article: article)
+        store.toggleSaved(article)
+        store.saveProgress(article.id, progress: 0.65)
+        store.editLocal { $0.records[article.id]?.tags = ["Research"] }
         store.activate(b)
         XCTAssertTrue(store.snapshot.pending.isEmpty); XCTAssertTrue(store.local.records.isEmpty)
         store.editLocal { $0.notificationKeywords = "Second account" }
         store.activate(a)
         XCTAssertEqual(store.snapshot.pending.count, 1)
-        XCTAssertEqual(store.record(1).annotations.first?.note, "A note")
+        XCTAssertTrue(store.record(1).saved)
+        XCTAssertEqual(store.record(1).progress, 0.65)
+        XCTAssertEqual(store.record(1).tags, ["Research"])
         XCTAssertEqual(store.local.notificationKeywords, "")
     }
     @MainActor func testSavedLocalArticleNeverQueuesServerWrites() {

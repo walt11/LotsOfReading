@@ -176,20 +176,25 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(app.switches["Wi-Fi only downloads"].exists)
         capture("Offline settings")
     }
-    func testReaderNavigationAndNotes() {
+    func testReaderNavigationAndTags() {
         let app = launch(["-appTheme", "classic"])
         app.staticTexts["Your news. Your cloud. Your pace."].tap()
         let next = app.buttons["Next article"]
         XCTAssertTrue(next.waitForExistence(timeout: 5)); XCTAssertTrue(next.isEnabled)
         app.buttons["Save for later"].tap()
         XCTAssertTrue(app.buttons["Remove from read later"].exists)
-        app.buttons["Article options"].tap(); app.buttons["Highlights & notes"].tap()
-        let note = app.textFields["Add a note"]
-        XCTAssertTrue(note.waitForExistence(timeout: 5)); note.tap(); note.typeText("A useful article to revisit")
-        app.buttons["Save highlight or note"].tap()
-        XCTAssertTrue(app.staticTexts["A useful article to revisit"].exists)
-        capture("Reader notes")
-        app.buttons["Done"].tap()
+        app.buttons["Article options"].tap()
+        XCTAssertFalse(app.buttons["Highlights & notes"].exists)
+        capture("Article menu")
+        app.buttons["Tags"].tap()
+        let tags = app.textFields["Comma-separated tags"]
+        XCTAssertTrue(tags.waitForExistence(timeout: 5)); tags.tap(); tags.typeText("Research, News")
+        app.buttons["Save tags"].tap()
+        app.buttons["Article options"].tap(); app.buttons["Tags"].tap()
+        XCTAssertTrue(tags.waitForExistence(timeout: 5))
+        XCTAssertEqual(tags.value as? String, "News, Research")
+        capture("Article tags")
+        app.buttons["Cancel"].tap()
         next.tap()
         XCTAssertTrue(app.navigationBars["Technology"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Previous article"].isEnabled)

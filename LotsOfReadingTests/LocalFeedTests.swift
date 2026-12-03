@@ -105,7 +105,8 @@ final class LocalFeedTests: XCTestCase {
         try await store.addFeed(url: base.absoluteString, folder: folder.id)
         let article = try XCTUnwrap(store.snapshot.articles.first), feed = try XCTUnwrap(store.snapshot.feeds.first)
         store.change(article, kind: .star, value: true); store.markRead([article])
-        store.toggleSaved(article); store.addAnnotation(Annotation(quote: "A line", note: "Remember"), article: article)
+        store.toggleSaved(article); store.saveProgress(article.id, progress: 0.4)
+        store.editLocal { $0.records[article.id]?.tags = ["Daily"] }
         XCTAssertTrue(store.snapshot.pending.isEmpty)
         try await store.updateFeed(feed, title: "My custom title")
         await store.sync()
@@ -113,7 +114,8 @@ final class LocalFeedTests: XCTestCase {
         XCTAssertFalse(store.snapshot.articles[0].unread); XCTAssertTrue(store.snapshot.articles[0].starred)
         try store.createLocalAccount() // Reusing local account must not reset its library.
         XCTAssertEqual(store.accounts.count, 1); XCTAssertEqual(store.snapshot.articles.count, 1)
-        XCTAssertEqual(store.record(article.id).annotations.first?.note, "Remember"); XCTAssertTrue(store.record(article.id).saved)
+        XCTAssertEqual(store.record(article.id).progress, 0.4); XCTAssertTrue(store.record(article.id).saved)
+        XCTAssertEqual(store.record(article.id).tags, ["Daily"])
         let opml = try OPMLParser.parse(Data(store.snapshot.opml.utf8))
         XCTAssertEqual(opml.first?.folder, "Daily"); XCTAssertEqual(opml.first?.url, base.absoluteString)
         store.markUnread([article]); XCTAssertTrue(store.snapshot.pending.isEmpty)

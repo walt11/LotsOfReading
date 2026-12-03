@@ -20,7 +20,7 @@ The server connection requires HTTPS with a trusted certificate. Credentials use
 - Selection-based bulk-read, mark above/below an article, and mark before a chosen date.
 - Full-article extraction on the device using Mozilla Readability and libxml2. Per-feed choice of feed text, full article, or original website.
 - Previous/next buttons, horizontal article swiping, keyboard navigation, reading-position restoration, Recently read, and Continue reading.
-- Read later, external saved webpages, highlights, notes, tags, and annotation export.
+- Read later, external saved webpages, and article tags.
 - Read-aloud with pause/resume, speed, voice, and a queue of remaining articles.
 - Must Read, Short reads, editable saved searches, keyword/author mute filters, and duplicate URL grouping. Hidden items can be revealed without changing server read status.
 - Settings organized into account management, theme, article list, reading, subscriptions/OPML, searches/filters, sync/offline, and notifications.
@@ -29,11 +29,11 @@ The server connection requires HTTPS with a trusted certificate. Credentials use
 
 Add, rename, move, and unsubscribe from feeds. Rename/delete folders while preserving their feeds. FreshRSS creates a new folder by assigning a feed to it; Nextcloud can also create empty folders.
 
-The local account supports the same reading, folder, read-later, favorite, notes, and offline tools. It fetches RSS 2, RSS 1, and Atom directly from publishers, using ETag/Last-Modified conditional requests. Article IDs are stable per feed; refreshes preserve read status, favorites, and articles that have rolled out of the publisher's feed. One broken feed does not prevent the others from updating. Feed settings shows its last refresh error. Both HTTP and HTTPS publisher URLs are supported; authenticated server accounts still require HTTPS. Local subscriptions, articles, read state, and annotations do not sync to other devices.
+The local account supports the same reading, folder, read-later, favorite, tagging, and offline tools. It fetches RSS 2, RSS 1, and Atom directly from publishers, using ETag/Last-Modified conditional requests. Article IDs are stable per feed; refreshes preserve read status, favorites, and articles that have rolled out of the publisher's feed. One broken feed does not prevent the others from updating. Feed settings shows its last refresh error. Both HTTP and HTTPS publisher URLs are supported; authenticated server accounts still require HTTPS. Local subscriptions, articles, read state, and tags do not sync to other devices.
 
-OPML import previews new subscriptions, skips duplicate URLs (local accounts also normalize URL host, default port, and fragment), preserves folders (nested folders use the innermost name), and reports partial failures. OPML export preserves subscription titles, addresses, and folders. Neither operation includes passwords, articles, read state, or annotations.
+OPML import previews new subscriptions, skips duplicate URLs (local accounts also normalize URL host, default port, and fragment), preserves folders (nested folders use the innermost name), and reports partial failures. OPML export preserves subscription titles, addresses, and folders. Neither operation includes passwords, articles, read state, or tags.
 
-The local account and multiple FreshRSS and Nextcloud accounts have separate offline libraries, pending changes, notes, searches, and reading history. Credentials use the device-only Keychain. The old single-account cache migrates on first launch; unreadable caches are preserved rather than overwritten. Choosing On this device again reopens its existing library.
+The local account and multiple FreshRSS and Nextcloud accounts have separate offline libraries, pending changes, tags, searches, and reading history. Credentials use the device-only Keychain. The old single-account cache migrates on first launch; unreadable caches are preserved rather than overwritten. Choosing On this device again reopens its existing library.
 
 ## Offline and sync
 
@@ -51,7 +51,7 @@ Background refresh and selected-feed/topic notifications are opt-in. Notificatio
 
 ## Practical limits
 
-Notes, tags, read-later links, filters, and saved searches are local to this device and account; they are not synced through FreshRSS or Nextcloud. Full-text extraction depends on accessible server-rendered HTML and falls back to feed text when extraction fails. It does not bypass login or subscription requirements. Audio enclosures open externally; audio downloads and an embedded podcast player are not included. There are no AI features, summaries, or translation services.
+Tags, read-later links, filters, and saved searches are local to this device and account; they are not synced through FreshRSS or Nextcloud. Full-text extraction depends on accessible server-rendered HTML and falls back to feed text when extraction fails. It does not bypass login or subscription requirements. Audio enclosures open externally; audio downloads and an embedded podcast player are not included. There are no AI features, summaries, or translation services.
 
 The app icon is a pure-white (#FFFFFF) folded newspaper with heavy sans-serif “LoR” lettering on pure black (#000000). Its production asset is `LotsOfReading/Assets.xcassets/AppIconFolded.appiconset/AppIcon.png`.
 

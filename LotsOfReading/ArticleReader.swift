@@ -31,18 +31,22 @@ struct ArticleReader: View {
     var body: some View {
         Group {
             if let article {
-                VStack(spacing: 0) {
-                    if loading { ProgressView("Loading full article…").font(.caption).padding(8) }
-                    if let loadError { HStack { Text(loadError).font(.caption); Spacer(); Button("Retry") { Task { await load(article) } } }.padding().background(.orange.opacity(0.1)) }
-                    ReaderHTML(article: article, html: loadedHTML ?? article.body ?? "", fontSize: size * textScale, dark: colorScheme == .dark, serif: serif, initialProgress: initialProgress, progress: $progress)
-                        .id(id)
-                        .simultaneousGesture(DragGesture(minimumDistance: 70).onEnded { value in
-                            if abs(value.translation.width) > abs(value.translation.height) * 2 {
-                                if value.translation.width < 0 && canNext { navigate(1) }
-                                if value.translation.width > 0 && canPrevious { navigate(-1) }
-                            }
-                        })
-                    articleControls(article)
+                GeometryReader { geometry in
+                    VStack(spacing: 0) {
+                        if loading { ProgressView("Loading full article…").font(.caption).padding(8) }
+                        if let loadError { HStack { Text(loadError).font(.caption); Spacer(); Button("Retry") { Task { await load(article) } } }.padding().background(.orange.opacity(0.1)) }
+                        ReaderHTML(article: article, html: loadedHTML ?? article.body ?? "", fontSize: size * textScale, dark: colorScheme == .dark, serif: serif, initialProgress: initialProgress, progress: $progress)
+                            .id(id)
+                            .simultaneousGesture(DragGesture(minimumDistance: 70).onEnded { value in
+                                if abs(value.translation.width) > abs(value.translation.height) * 2 {
+                                    if value.translation.width < 0 && canNext { navigate(1) }
+                                    if value.translation.width > 0 && canPrevious { navigate(-1) }
+                                }
+                            })
+                        articleControls(article)
+                    }
+                    .padding(.bottom, min(14, geometry.safeAreaInsets.bottom))
+                    .ignoresSafeArea(.container, edges: .bottom)
                 }
                 .navigationTitle(store.snapshot.feeds.first { $0.id == article.feedId }?.title ?? "Read later")
                 .navigationBarTitleDisplayMode(.inline)
@@ -114,7 +118,6 @@ struct ArticleReader: View {
             }
             .buttonStyle(.plain)
             .padding(.horizontal, 8)
-            .padding(.bottom, 2)
         }
         .fixedSize(horizontal: false, vertical: true)
         .overlay(alignment: .top) { Divider() }

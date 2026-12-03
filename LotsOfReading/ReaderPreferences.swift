@@ -62,8 +62,9 @@ struct ThemeScreen: ViewModifier {
             .background(palette.background.ignoresSafeArea())
             .foregroundStyle(palette.text)
             .tint(palette.accent)
-            .toolbarBackground(palette.background, for: .navigationBar, .bottomBar)
-            .toolbarBackground(.visible, for: .navigationBar, .bottomBar)
+            .toolbarBackground(palette.background, for: .navigationBar)
+            .toolbarBackground(.visible, for: .navigationBar)
+            .toolbarBackground(.hidden, for: .bottomBar)
     }
 }
 struct ThemeRows: ViewModifier {

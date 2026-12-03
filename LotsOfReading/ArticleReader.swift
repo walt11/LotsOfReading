@@ -1,6 +1,5 @@
 import SwiftUI
 import WebKit
-import AVFoundation
 import SafariServices
 
 struct ArticleReader: View {
@@ -17,7 +16,6 @@ struct ArticleReader: View {
     @State private var loading = false
     @State private var showTags = false
     @State private var textSettings = false
-    @State private var speechControls = false
     @State private var website = false
     @State private var progress = 0.0
     @State private var initialProgress = 0.0
@@ -25,7 +23,6 @@ struct ArticleReader: View {
     @AppStorage("readerSerif") private var serif = false
     @AppStorage("markReadOnOpen") private var markReadOnOpen = true
     @ScaledMetric(relativeTo: .body) private var textScale = 1.0
-    @StateObject private var speech = ArticleSpeech()
     var id: Int { currentID ?? articleID }
     var article: Article? { store.allArticles.first { $0.id == id } }
     var position: Int { articleIDs.firstIndex(of: id) ?? 0 }
@@ -68,18 +65,15 @@ struct ArticleReader: View {
                         Button { store.toggleSaved(article) } label: { Image(systemName: store.record(id).saved ? "bookmark.fill" : "bookmark") }.accessibilityLabel(store.record(id).saved ? "Remove from read later" : "Save for later")
                         Spacer()
                         if let url = WebContent.validURL(article.url) { ShareLink(item: url) }
-                        Spacer()
+                    }
+                    ToolbarItem(placement: .primaryAction) {
                         Menu {
                             Picker("Article source", selection: $mode) { ForEach(ReaderMode.allCases) { Text($0.title).tag($0) } }
                             Button("Remember source for this feed", systemImage: "checkmark") { var options = store.options(article.feedId); options.mode = mode; store.setOptions(options, feedID: article.feedId) }.disabled(article.feedId < 0)
                             Button("Text & reading", systemImage: "textformat.size") { textSettings = true }
                             Button("Tags", systemImage: "tag") { showTags = true }
                             Button("Open original", systemImage: "safari") { website = true }.disabled(WebContent.validURL(article.url) == nil)
-                            if let url = WebContent.validURL(article.enclosureLink), article.enclosureMime?.hasPrefix("audio/") == true { Link("Listen to episode", destination: url) }
                         } label: { Image(systemName: "ellipsis.circle") }.accessibilityLabel("Article options")
-                    }
-                    ToolbarItem(placement: .primaryAction) {
-                        Button { speechControls = true } label: { Image(systemName: speech.speaking ? "speaker.wave.2.fill" : "speaker.wave.2") }.accessibilityLabel("Read aloud")
                     }
                 }
                 .task(id: id) {
@@ -93,20 +87,16 @@ struct ArticleReader: View {
                 .onChange(of: mode) { _, _ in Task { await load(article) } }
                 .sheet(isPresented: $showTags) { ArticleTagsView(article: article) }
                 .sheet(isPresented: $website) { if let url = WebContent.validURL(article.url) { SafariView(url: url) } }
-                .sheet(isPresented: $speechControls) {
-                    SpeechControls(speech: speech, title: article.headline, text: (loadedHTML ?? article.body ?? "").plainText, remaining: Array(articleIDs.dropFirst(position + 1)).compactMap { nextID in store.allArticles.first { $0.id == nextID } })
-                        .presentationDetents([.medium, .large])
-                }
             } else { ContentUnavailableView("Article unavailable", systemImage: "doc") }
         }
         .themedScreen()
-        .onDisappear { if owner == store.contextID { store.saveProgress(id, progress: progress) }; speech.stop() }
+        .onDisappear { if owner == store.contextID { store.saveProgress(id, progress: progress) } }
         .onChange(of: scenePhase) { _, phase in if phase == .background && owner == store.contextID { store.saveProgress(id, progress: progress) } }
         .sheet(isPresented: $textSettings) { NavigationStack { ReadingSettingsView().toolbar { Button("Done") { textSettings = false } } } }
     }
     private func navigate(_ offset: Int) {
         guard articleIDs.indices.contains(position + offset) else { return }
-        store.saveProgress(id, progress: progress); speech.stop(); loadedHTML = nil; loadError = nil
+        store.saveProgress(id, progress: progress); loadedHTML = nil; loadError = nil
         currentID = articleIDs[position + offset]
     }
     private func load(_ article: Article) async {
@@ -195,64 +185,6 @@ struct ReaderHTML: UIViewRepresentable {
                 let base = baseURL?.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/"))
                 decisionHandler(navigationAction.request.url?.scheme == "about" || (base != nil && requested == base) ? .allow : .cancel)
             }
-        }
-    }
-}
-@MainActor final class ArticleSpeech: NSObject, ObservableObject, AVSpeechSynthesizerDelegate {
-    @Published var speaking = false
-    @Published var paused = false
-    @Published var title = ""
-    private let synthesizer = AVSpeechSynthesizer()
-    private var titles: [ObjectIdentifier: String] = [:]
-    override init() { super.init(); synthesizer.delegate = self }
-    func play(title: String, text: String, queue: [Article] = []) {
-        stop()
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
-        let items = [(title, text)] + queue.map { ($0.headline, $0.summary) }
-        for item in items {
-            let utterance = AVSpeechUtterance(string: item.0 + ". " + item.1)
-            let speed = UserDefaults.standard.object(forKey: "speechRate") as? Double ?? 1
-            utterance.rate = AVSpeechUtteranceDefaultSpeechRate * Float(speed)
-            if let voice = UserDefaults.standard.string(forKey: "speechVoice"), !voice.isEmpty { utterance.voice = AVSpeechSynthesisVoice(identifier: voice) }
-            titles[ObjectIdentifier(utterance)] = item.0
-            synthesizer.speak(utterance)
-        }
-        self.title = title; speaking = true
-    }
-    func pauseResume() { if paused { synthesizer.continueSpeaking() } else { synthesizer.pauseSpeaking(at: .word) }; paused.toggle() }
-    func stop() { synthesizer.stopSpeaking(at: .immediate); titles = [:]; speaking = false; paused = false; try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
-        Task { @MainActor in if let title = self.titles[ObjectIdentifier(utterance)] { self.title = title } }
-    }
-    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-        Task { @MainActor in self.titles.removeValue(forKey: ObjectIdentifier(utterance)); self.speaking = !self.titles.isEmpty }
-    }
-}
-struct SpeechControls: View {
-    @ObservedObject var speech: ArticleSpeech
-    let title: String
-    let text: String
-    let remaining: [Article]
-    @Environment(\.dismiss) private var dismiss
-    @AppStorage("speechRate") private var rate = 1.0
-    @AppStorage("speechVoice") private var voice = ""
-    @State private var queue = false
-    var body: some View {
-        NavigationStack {
-            Form {
-                Section { Text(speech.speaking ? speech.title : title).font(.headline)
-                    if speech.speaking {
-                        Button(speech.paused ? "Resume" : "Pause", systemImage: speech.paused ? "play.fill" : "pause.fill") { speech.pauseResume() }
-                        Button("Stop", systemImage: "stop.fill") { speech.stop() }
-                    } else { Button("Play", systemImage: "play.fill") { speech.play(title: title, text: text, queue: queue ? remaining : []) } }
-                }.themedRows()
-                Section {
-                    LabeledContent("Speed", value: String(format: "%.1f×", rate)); Slider(value: $rate, in: 0.6...1.6, step: 0.1)
-                    Picker("Voice", selection: $voice) { Text("System voice").tag(""); ForEach(AVSpeechSynthesisVoice.speechVoices().sorted { $0.name < $1.name }, id: \.identifier) { Text("\($0.name) · \($0.language)").tag($0.identifier) } }
-                    Toggle("Continue through remaining articles", isOn: $queue).disabled(remaining.isEmpty)
-                } footer: { Text("Voice and speed changes apply the next time playback starts.") }.themedRows()
-            }.themedScreen().navigationTitle("Read aloud").toolbar { Button("Done") { dismiss() } }
         }
     }
 }

@@ -21,7 +21,7 @@ The server connection requires HTTPS with a trusted certificate. Credentials use
 - Full-article extraction on the device using Mozilla Readability and libxml2. Per-feed choice of feed text, full article, or original website.
 - Previous/next buttons, horizontal article swiping, keyboard navigation, reading-position restoration, Recently read, and Continue reading.
 - Read later, external saved webpages, and article tags.
-- Read-aloud with pause/resume, speed, voice, and a queue of remaining articles.
+- Article options at the top right; star, read/unread, save, and share at the bottom.
 - Must Read, Short reads, editable saved searches, keyword/author mute filters, and duplicate URL grouping. Hidden items can be revealed without changing server read status.
 - Settings organized into account management, theme, article list, reading, subscriptions/OPML, searches/filters, sync/offline, and notifications.
 
@@ -51,7 +51,7 @@ Background refresh and selected-feed/topic notifications are opt-in. Notificatio
 
 ## Practical limits
 
-Tags, read-later links, filters, and saved searches are local to this device and account; they are not synced through FreshRSS or Nextcloud. Full-text extraction depends on accessible server-rendered HTML and falls back to feed text when extraction fails. It does not bypass login or subscription requirements. Audio enclosures open externally; audio downloads and an embedded podcast player are not included. There are no AI features, summaries, or translation services.
+Tags, read-later links, filters, and saved searches are local to this device and account; they are not synced through FreshRSS or Nextcloud. Full-text extraction depends on accessible server-rendered HTML and falls back to feed text when extraction fails. It does not bypass login or subscription requirements. There are no AI features, summaries, or translation services.
 
 The app icon is a pure-white (#FFFFFF) folded newspaper with heavy sans-serif “LoR” lettering on pure black (#000000). Its production asset is `LotsOfReading/Assets.xcassets/AppIconFolded.appiconset/AppIcon.png`.
 

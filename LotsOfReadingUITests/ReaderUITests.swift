@@ -75,6 +75,7 @@ final class ReaderUITests: XCTestCase {
         let app = launch()
         app.staticTexts["Your news. Your cloud. Your pace."].tap()
         XCTAssertTrue(app.buttons["Mark unread"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.navigationBars.buttons["Article options"].isHittable)
         XCTAssertTrue(app.webViews.staticTexts["A home for every feed"].waitForExistence(timeout: 15))
         app.buttons["Mark unread"].tap()
         XCTAssertTrue(app.buttons["Mark read"].exists)
@@ -82,10 +83,12 @@ final class ReaderUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         defer { XCUIDevice.shared.orientation = .portrait }
         XCTAssertTrue(waitForOrientation(app, landscape: true))
+        XCTAssertTrue(app.navigationBars.buttons["Article options"].isHittable)
         XCTAssertTrue(app.buttons["Mark read"].exists)
         capture("Reader landscape")
         XCUIDevice.shared.orientation = .portrait
         XCTAssertTrue(waitForOrientation(app, landscape: false))
+        XCTAssertTrue(app.navigationBars.buttons["Article options"].isHittable)
         app.navigationBars.buttons.element(boundBy: 0).tap()
         XCTAssertTrue(app.staticTexts["Your news. Your cloud. Your pace."].waitForExistence(timeout: 5))
     }
@@ -183,8 +186,16 @@ final class ReaderUITests: XCTestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 5)); XCTAssertTrue(next.isEnabled)
         app.buttons["Save for later"].tap()
         XCTAssertTrue(app.buttons["Remove from read later"].exists)
-        app.buttons["Article options"].tap()
+        let menu = app.navigationBars.buttons["Article options"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons.matching(identifier: "Article options").count, 1)
+        XCTAssertLessThan(menu.frame.midY, app.windows.firstMatch.frame.height * 0.25)
+        XCTAssertGreaterThan(menu.frame.midX, app.windows.firstMatch.frame.width * 0.5)
+        XCTAssertFalse(app.buttons["Read aloud"].exists)
+        capture("Reader toolbar")
+        menu.tap()
         XCTAssertFalse(app.buttons["Highlights & notes"].exists)
+        XCTAssertFalse(app.buttons["Listen to episode"].exists)
         capture("Article menu")
         app.buttons["Tags"].tap()
         let tags = app.textFields["Comma-separated tags"]

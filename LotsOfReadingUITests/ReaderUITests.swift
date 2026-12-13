@@ -1,6 +1,172 @@
 import XCTest
+import Network
 
 final class ReaderUITests: XCTestCase {
+    func testSwipeSettingsApplyImmediatelyAndPersist() {
+        let app = launch(["-appTheme", "classic", "-articleLayout", "detailedThumbnail"])
+        openSwipeSettings(app)
+        if app.buttons["Reset swipe actions"].isEnabled { app.buttons["Reset swipe actions"].tap() }
+        app.buttons["Swipe left action"].tap(); app.buttons["Read / unread"].tap()
+        app.buttons["Swipe right action"].tap(); app.buttons["Read later"].tap()
+        let fullSwipe = app.switches["Perform on full swipe"]
+        fullSwipe.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertEqual(fullSwipe.value as? String, "0")
+        capture("Custom swipe actions settings")
+        closeSwipeSettings(app)
+
+        let first = "Your news. Your cloud. Your pace."
+        swipeArticle(app, title: first, right: false)
+        // With full swipe disabled, the article stays unread until the button is tapped.
+        XCTAssertTrue(app.staticTexts[first].exists)
+        XCTAssertTrue(app.buttons["Mark read"].waitForExistence(timeout: 3))
+        capture("Configured left swipe")
+        app.buttons["Mark read"].tap()
+        XCTAssertFalse(app.staticTexts[first].exists)
+        let second = "A little less scrolling, a little more reading"
+        swipeArticle(app, title: second, right: true)
+        XCTAssertTrue(app.buttons["Save for later"].waitForExistence(timeout: 3))
+        app.buttons["Save for later"].tap()
+        swipeArticle(app, title: second, right: true)
+        XCTAssertTrue(app.buttons["Remove from read later"].waitForExistence(timeout: 3))
+        app.buttons["Remove from read later"].tap()
+        swipeArticle(app, title: second, right: true)
+        XCTAssertTrue(app.buttons["Save for later"].waitForExistence(timeout: 3))
+        app.buttons["Save for later"].tap()
+        app.buttons["Show feeds"].tap(); app.buttons["Read later"].tap()
+        XCTAssertTrue(app.staticTexts[second].waitForExistence(timeout: 5))
+
+        app.terminate(); app.launch()
+        XCTAssertTrue(app.buttons["List options"].waitForExistence(timeout: 5))
+        openSwipeSettings(app)
+        let left = app.buttons["Swipe left action"], right = app.buttons["Swipe right action"]
+        XCTAssertTrue((left.label + String(describing: left.value)).contains("Read / unread"))
+        XCTAssertTrue((right.label + String(describing: right.value)).contains("Read later"))
+        XCTAssertEqual(app.switches["Perform on full swipe"].value as? String, "0")
+        app.buttons["Swipe left action"].tap(); app.buttons["None"].tap()
+        closeSwipeSettings(app)
+        swipeArticle(app, title: first, right: false)
+        XCTAssertFalse(app.buttons["Mark read"].exists)
+        XCTAssertTrue(app.staticTexts[first].exists)
+        swipeArticle(app, title: first, right: true)
+        XCTAssertTrue(app.buttons["Save for later"].waitForExistence(timeout: 3))
+        app.buttons["Save for later"].tap()
+        openSwipeSettings(app)
+        app.buttons["Reset swipe actions"].tap()
+        XCTAssertEqual(app.switches["Perform on full swipe"].value as? String, "1")
+        XCTAssertFalse(app.buttons["Reset swipe actions"].isEnabled)
+    }
+    func testFullSwipeActionsAcrossListLayouts() {
+        for layout in ["compact", "compactThumbnail", "detailed", "detailedThumbnail", "cards"] {
+            let app = launch(["-appTheme", "classic", "-articleLayout", layout,
+                              "-articleSwipeLeft", "star", "-articleSwipeRight", "read", "-articleSwipeFull", "YES"])
+            let first = "Your news. Your cloud. Your pace."
+            swipeArticle(app, title: first, right: false)
+            // The full left swipe stars immediately; the next swipe offers the inverse.
+            swipeArticle(app, title: first, right: false, full: false)
+            XCTAssertTrue(app.buttons["Remove star"].waitForExistence(timeout: 3), layout)
+            app.buttons["Remove star"].tap()
+            swipeArticle(app, title: first, right: true)
+            XCTAssertFalse(app.staticTexts[first].exists, layout)
+            XCTAssertTrue(app.staticTexts["A little less scrolling, a little more reading"].exists)
+            app.terminate()
+        }
+    }
+    func testDisabledSwipesAcrossListLayouts() {
+        for layout in ["compact", "compactThumbnail", "detailed", "detailedThumbnail", "cards"] {
+            let app = launch(["-appTheme", "classic", "-articleLayout", layout,
+                              "-articleSwipeLeft", "none", "-articleSwipeRight", "none", "-articleSwipeFull", "YES"])
+            let first = "Your news. Your cloud. Your pace."
+            let row = app.cells.containing(.staticText, identifier: first).firstMatch
+            row.swipeLeft(velocity: .fast)
+            XCTAssertTrue(app.navigationBars["Unread"].exists, layout)
+            row.swipeRight(velocity: .fast)
+            XCTAssertTrue(app.staticTexts[first].exists, layout)
+            XCTAssertFalse(app.buttons["Star article"].exists)
+            XCTAssertFalse(app.buttons["Mark read"].exists)
+            XCTAssertFalse(app.buttons["Save for later"].exists)
+            app.staticTexts[first].tap()
+            XCTAssertTrue(app.navigationBars["Nextcloud Blog"].waitForExistence(timeout: 5))
+            app.terminate()
+        }
+    }
+    private func openSwipeSettings(_ app: XCUIApplication) {
+        app.buttons["List options"].tap(); app.buttons["Settings"].tap()
+        app.buttons["Article list"].tap(); app.buttons["Swipe actions"].tap()
+        XCTAssertTrue(app.navigationBars["Swipe actions"].waitForExistence(timeout: 5))
+    }
+    private func closeSwipeSettings(_ app: XCUIApplication) {
+        app.navigationBars.buttons["Back"].tap(); app.navigationBars.buttons["Back"].tap()
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.buttons["List options"].waitForExistence(timeout: 5))
+    }
+    private func swipeArticle(_ app: XCUIApplication, title: String, right: Bool, full: Bool = true) {
+        let row = app.cells.containing(.staticText, identifier: title).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        let start = full ? (right ? 0.12 : 0.88) : (right ? 0.35 : 0.65)
+        let end = full ? (right ? 0.98 : 0.02) : (right ? 0.65 : 0.35)
+        row.coordinate(withNormalizedOffset: CGVector(dx: start, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: row.coordinate(withNormalizedOffset: CGVector(dx: end, dy: 0.5)))
+    }
+    @MainActor func testFeedLinkOpensFromSettingsAndAddsJSONSubscription() async {
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-onboarding-test", "--local-feed-fixtures", "-refreshOnOpening", "NO", "-refreshOnReturn", "NO", "-appTheme", "classic"]
+        app.launch()
+        app.buttons["Start reading"].tap()
+        XCTAssertTrue(app.buttons["List options"].waitForExistence(timeout: 5))
+        app.buttons["List options"].tap(); app.buttons["Settings"].tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+        let (listener, page) = try! await feedLinkPage()
+        defer { listener.cancel() }
+        let safari = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        safari.open(page)
+        let subscribe = safari.links["Subscribe in LotsOfReading"]
+        XCTAssertTrue(subscribe.waitForExistence(timeout: 10))
+        subscribe.tap()
+        let open = safari.buttons["Open"]
+        if open.waitForExistence(timeout: 3) { capture("Browser feed opening prompt"); open.tap() }
+        XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
+        XCTAssertTrue(app.navigationBars["Add feed"].waitForExistence(timeout: 5))
+        let field = app.textFields["Feed or website URL"]
+        XCTAssertEqual(field.value as? String, "https://feeds.example.test/shared.json")
+        XCTAssertTrue(app.staticTexts["On this device"].exists)
+        capture("External feed subscription prompt")
+        app.buttons["Add"].tap()
+        XCTAssertTrue(app.staticTexts["An article from a shared feed"].waitForExistence(timeout: 10))
+        app.staticTexts["An article from a shared feed"].tap()
+        XCTAssertTrue(app.webViews.staticTexts["Shared articles, in your reader"].waitForExistence(timeout: 10))
+        capture("Subscribed JSON article")
+    }
+    @MainActor private func feedLinkPage() async throws -> (NWListener, URL) {
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let listener = try NWListener(using: parameters)
+        let ready = expectation(description: "Local feed-link test page ready")
+        listener.stateUpdateHandler = { state in if case .ready = state { ready.fulfill() } }
+        let html = "<html><head><meta name='viewport' content='width=device-width, initial-scale=1'></head><body><h1>Shared feed</h1><a href='feed:https://feeds.example.test/shared.json'>Subscribe in LotsOfReading</a></body></html>"
+        let response = Data(("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(html.utf8.count)\r\nConnection: close\r\n\r\n" + html).utf8)
+        listener.newConnectionHandler = { connection in
+            connection.start(queue: .global())
+            connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { _, _, _, _ in
+                connection.send(content: response, completion: .contentProcessed { _ in connection.cancel() })
+            }
+        }
+        listener.start(queue: .global())
+        await fulfillment(of: [ready], timeout: 5)
+        return (listener, URL(string: "http://127.0.0.1:\(listener.port!.rawValue)/")!)
+    }
+    func testFeedLinkSurvivesFirstRunAccountSetupAndCancel() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--local-onboarding-test", "--local-feed-fixtures", "-refreshOnOpening", "NO", "-refreshOnReturn", "NO", "-appTheme", "classic"]
+        app.open(URL(string: "feed:https://feeds.example.test/shared.json")!)
+        XCTAssertTrue(app.staticTexts["Choose where to read."].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Explore a demo"].exists)
+        app.buttons["Start reading"].tap()
+        XCTAssertTrue(app.navigationBars["Add feed"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.textFields["Feed or website URL"].value as? String, "https://feeds.example.test/shared.json")
+        app.buttons["Cancel"].tap()
+        XCTAssertTrue(app.staticTexts["Your reading starts here"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["An article from a shared feed"].exists)
+    }
     func testAppStoreScreenshots() {
         let app = XCUIApplication()
         app.launchArguments = ["--store-screenshots", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"]

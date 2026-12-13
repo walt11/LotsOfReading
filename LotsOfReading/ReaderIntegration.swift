@@ -52,7 +52,24 @@ extension NewsStore {
         }
     }
     func handleURL(_ url: URL) {
-        guard url.scheme == "lotsofreading", url.host == "article", let id = Int(url.lastPathComponent) else { return }
+        let scheme = url.scheme?.lowercased()
+        if scheme == "feed" || (scheme == "lotsofreading" && url.host?.lowercased() == "subscribe") {
+            let address: String?
+            if scheme == "feed" { address = url.absoluteString }
+            else {
+                let values = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.filter { $0.name == "url" } ?? []
+                address = values.count == 1 ? values.first?.value : nil
+            }
+            guard let address, let feedURL = FeedAddress.url(address) else {
+                incomingFeedError = "This feed link is invalid. Use an HTTP or HTTPS feed address without embedded credentials."
+                return
+            }
+            incomingFeedError = nil
+            incomingFeed = IncomingFeedRequest(address: feedURL.absoluteString)
+            return
+        }
+        guard scheme == "lotsofreading", url.host == "article", let id = Int(url.lastPathComponent) else { return }
+        incomingFeed = nil
         if let owner = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "account" })?.value, owner != contextID {
             guard let account = accounts.first(where: { $0.id == owner }) else { return }; switchAccount(account)
         }

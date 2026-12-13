@@ -97,7 +97,9 @@ final class NewsTests: XCTestCase {
     }
     @MainActor func testFeedURLValidation() throws {
         XCTAssertEqual(try NewsStore.validFeedURL(" https://example.com/rss "), "https://example.com/rss")
-        for url in ["bad", "file:///etc/passwd", "https://user:pass@example.com/rss"] { XCTAssertThrowsError(try NewsStore.validFeedURL(url)) }
+        XCTAssertEqual(try NewsStore.validFeedURL("feed:https://EXAMPLE.com/\n AbIl01.json?token=a%2Bb%26c#view"), "https://example.com/AbIl01.json?token=a%2Bb%26c")
+        XCTAssertEqual(try NewsStore.validFeedURL("FEED://example.com/feed"), "http://example.com/feed")
+        for url in ["bad", "file:///etc/passwd", "https://user:pass@example.com/rss", "feed:javascript:alert(1)", "feed:file:///feed", "feed:https://user:pass@example.com/feed", "https://example.com/a b", "https:///missing-host"] { XCTAssertThrowsError(try NewsStore.validFeedURL(url)) }
     }
     func testMutationRoutesMatchAPI() {
         XCTAssertEqual(Mutation(articleId: 42, kind: .read, value: true).route, "items/42/read")

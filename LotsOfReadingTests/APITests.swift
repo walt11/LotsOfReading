@@ -14,7 +14,7 @@ final class APITests: XCTestCase {
         configuration.protocolClasses = [StubURLProtocol.self]
         return NewsAPI(account: try Account.make(server: "https://example.com/rss/api/greader.php/", username: "user", password: "a&b=+", service: service), session: URLSession(configuration: configuration))
     }
-    override func tearDown() { StubURLProtocol.handler = nil; super.tearDown() }
+    override func tearDown() { StubURLProtocol.handler = nil; StubURLProtocol.statusCode = 200; super.tearDown() }
     func testFreshRSSBatchesWritesAndReusesAuthentication() async throws {
         var loginCount = 0, tokenCount = 0, writeBodies: [String] = []
         StubURLProtocol.handler = { request in
@@ -141,6 +141,36 @@ final class APITests: XCTestCase {
         XCTAssertEqual(writes[2].0, "disable-tag")
         XCTAssertTrue(writes[3].1.contains("ac=unsubscribe"))
     }
+    func testFreshRSSSubscribesToNormalizedJSONURLAndPreservesFolder() async throws {
+        StubURLProtocol.handler = { request in
+            let path = request.url!.path
+            if path.hasSuffix("ClientLogin") { return "Auth=test" }
+            if path.hasSuffix("/token") { return "write-token" }
+            XCTAssertTrue(path.hasSuffix("subscription/edit"))
+            let body = Self.body(request)
+            let fields = URLComponents(string: "https://example.com/?" + body)!.queryItems!
+            XCTAssertEqual(fields.first { $0.name == "s" }?.value, "feed/https://reederapp.net/AbIl01.json?token=a+b&c")
+            XCTAssertEqual(fields.first { $0.name == "a" }?.value, "user/-/label/Reading")
+            XCTAssertEqual(fields.first { $0.name == "ac" }?.value, "subscribe")
+            return "OK"
+        }
+        _ = try await api().request("feeds", method: "POST", body: ["url": "feed:https://reederapp.net/\nAbIl01.json?token=a+b&c", "folderName": "Reading"])
+    }
+    func testFreshRSSJSONSubscriptionFailureGivesSpecificGuidance() async throws {
+        StubURLProtocol.handler = { request in
+            let path = request.url!.path
+            if path.hasSuffix("ClientLogin") { return "Auth=test" }
+            if path.hasSuffix("/token") { return "write-token" }
+            StubURLProtocol.statusCode = 400
+            return "Bad Request"
+        }
+        do { _ = try await api().request("feeds", method: "POST", body: ["url": "https://example.com/feed.json"]); XCTFail("Subscription should fail") }
+        catch {
+            XCTAssertTrue(error.localizedDescription.contains("FreshRSS"))
+            XCTAssertTrue(error.localizedDescription.contains("JSON Feed"))
+            XCTAssertTrue(error.localizedDescription.contains("HTTP 400"))
+        }
+    }
     static func body(_ request: URLRequest) -> String {
         if let data = request.httpBody { return String(decoding: data, as: UTF8.self) }
         guard let stream = request.httpBodyStream else { return "" }
@@ -152,12 +182,13 @@ final class APITests: XCTestCase {
 }
 final class StubURLProtocol: URLProtocol {
     static var handler: ((URLRequest) throws -> String)?
+    static var statusCode = 200
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
         do {
             let text = try Self.handler!(request)
-            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: Self.statusCode, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
             client?.urlProtocol(self, didLoad: Data(text.utf8)); client?.urlProtocolDidFinishLoading(self)
         } catch { client?.urlProtocol(self, didFailWithError: error) }
     }

@@ -90,7 +90,7 @@ struct Account: Codable {
     let password: String
     var isLocal: Bool { service == "local" }
     var displayName: String { isLocal ? "On this device" : username }
-    var detail: String { isLocal ? "Local RSS & Atom reader" : server.host ?? "" }
+    var detail: String { isLocal ? "Local feed reader" : server.host ?? "" }
     static let local = Account(service: "local", server: URL(string: "local://device")!, username: "On this device", password: "")
     var id: String { SHA256.hash(data: Data("\(service ?? "nextcloud")|\(server.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")))|\(username)".utf8)).map { String(format: "%02x", $0) }.joined() }
     static func make(server: String, username: String, password: String, service: String = "freshrss") throws -> Account {
@@ -102,10 +102,11 @@ struct Account: Codable {
     }
 }
 enum NewsError: LocalizedError {
-    case invalidAccount, status(Int), badResponse, keychain, unsupportedFolderCreation, invalidFeed
+    case invalidAccount, status(Int), badResponse, keychain, unsupportedFolderCreation, invalidFeed, subscriptionRejected(jsonFeed: Bool)
     var errorDescription: String? {
         switch self {
         case .unsupportedFolderCreation: return "FreshRSS creates folders when a feed is assigned to them. Manage empty folders in FreshRSS."
+        case .subscriptionRejected(let jsonFeed): return "FreshRSS could not add this feed (HTTP 400). Check that the link still works and that you are not already subscribed." + (jsonFeed ? " If the link works, add it in FreshRSS with the source type JSON Feed, then refresh LotsOfReading. Your FreshRSS version must support JSON feeds." : " Try Find feeds, or add it in FreshRSS to see the server’s detailed error.")
         case .invalidFeed: return "Enter a valid HTTP or HTTPS feed URL without embedded credentials."
         case .invalidAccount: return "Enter an HTTPS server address, username, and API password. Include any installation subfolder."
         case .status(401): return "Sign-in failed. Check your username and app password."

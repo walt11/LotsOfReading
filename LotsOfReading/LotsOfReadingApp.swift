@@ -9,12 +9,16 @@ import SwiftUI
     var body: some Scene {
         WindowGroup {
             Group {
-                if store.account != nil || store.demo { LibraryView() } else { LoginView() }
+                if let request = store.incomingFeed { IncomingFeedView(request: request).id(request.id) }
+                else if store.account != nil || store.demo { LibraryView() } else { LoginView() }
             }
             .environmentObject(store)
             .id(store.contextID)
             .task { AppDelegate.store = store; await store.consumeSharedRequests(); AppDelegate.schedule() }
             .onOpenURL { store.handleURL($0) }
+            .alert("Unable to open feed", isPresented: Binding(get: { store.incomingFeedError != nil }, set: { if !$0 { store.incomingFeedError = nil } })) {
+                Button("OK") { store.incomingFeedError = nil }
+            } message: { Text(store.incomingFeedError ?? "") }
             .tint(AppAccent.color(accent))
             .preferredColorScheme((AppTheme(rawValue: theme) ?? .classic).colorScheme)
         }
@@ -36,8 +40,8 @@ struct LoginView: View {
                 Section {
                     VStack(alignment: .leading, spacing: 16) {
                         Image(systemName: "dot.radiowaves.left.and.right").font(.system(size: 44)).foregroundStyle(.tint)
-                        Text("Your news, together.").font(.largeTitle.bold())
-                        Text("Read your favorite feeds on this device, or connect FreshRSS or Nextcloud News.").foregroundStyle(.secondary)
+                        Text(store.incomingFeed == nil ? "Your news, together." : "Choose where to read.").font(.largeTitle.bold())
+                        Text(store.incomingFeed == nil ? "Read your favorite feeds on this device, or connect FreshRSS or Nextcloud News." : "Set up an account to add this feed. Your link will be ready on the next screen.").foregroundStyle(.secondary)
                     }.padding(.vertical, 24).listRowBackground(Color.clear)
                 }.themedRows()
                 Section {
@@ -47,17 +51,20 @@ struct LoginView: View {
                     TextField("Username", text: $username).textContentType(.username).textInputAutocapitalization(.never).autocorrectionDisabled()
                     SecureField("API / app password", text: $password).textContentType(.password)
                     }
-                } header: { Text("Your account") } footer: { Text(service == "local" ? "No server or login needed. Subscribe to RSS and Atom feeds or import an OPML file. Your library stays on this device, without cross-device sync." : service == "freshrss" ? "Enable API access in FreshRSS and set an API password in your profile. Enter your installation URL or Google Reader API address." : "Create an app password in Nextcloud → Personal settings → Security.") }
+                } header: { Text("Your account") } footer: { Text(service == "local" ? "No server or login needed. Subscribe to RSS, Atom, and JSON feeds or import an OPML file. Your library stays on this device, without cross-device sync." : service == "freshrss" ? "Enable API access in FreshRSS and set an API password in your profile. Enter your installation URL or Google Reader API address." : "Create an app password in Nextcloud → Personal settings → Security.") }
                 if let error { Section { Text(error).foregroundStyle(.red) }.themedRows() }
                 Section {
                     Button { busy = true; Task { do { if service == "local" { try store.createLocalAccount() } else { try await store.login(server: server, username: username, password: password, service: service) }; if addingAccount { dismiss() } } catch { self.error = error.localizedDescription }; busy = false } } label: {
                         HStack { Spacer(); if busy { ProgressView() } else { Text(service == "local" ? "Start reading" : "Connect").bold() }; Spacer() }
                     }.disabled(busy || (service != "local" && (server.isEmpty || username.isEmpty || password.isEmpty)))
-                    if !addingAccount { Button("Explore a demo") { store.startDemo() }.frame(maxWidth: .infinity).disabled(busy) }
+                    if !addingAccount && store.incomingFeed == nil { Button("Explore a demo") { store.startDemo() }.frame(maxWidth: .infinity).disabled(busy) }
                 }.themedRows()
             }.themedScreen().navigationTitle(addingAccount ? "Add account" : "LotsOfReading")
                 .onChange(of: service) { _, _ in error = nil }
-                .toolbar { if addingAccount { Button("Cancel") { dismiss() } } }
+                .toolbar {
+                    if addingAccount { Button("Cancel") { dismiss() } }
+                    else if store.incomingFeed != nil { Button("Cancel") { store.incomingFeed = nil } }
+                }
         }
     }
 }
@@ -157,6 +164,12 @@ struct ArticleList: View {
     @EnvironmentObject private var store: NewsStore
     @AppStorage("accentColorHex") private var accent = AppAccent.defaultHex
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.layoutDirection) private var layoutDirection
+    @AppStorage("articleSwipeLeft") private var swipeLeft = ArticleSwipeAction.star
+    @AppStorage("articleSwipeRight") private var swipeRight = ArticleSwipeAction.read
+    @AppStorage("articleSwipeFull") private var fullSwipe = true
+    private var leadingSwipe: ArticleSwipeAction { layoutDirection == .leftToRight ? swipeRight : swipeLeft }
+    private var trailingSwipe: ArticleSwipeAction { layoutDirection == .leftToRight ? swipeLeft : swipeRight }
     let selection: NewsSelection
     var showLibrary: () -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -275,8 +288,12 @@ struct ArticleList: View {
                                 Button("Mark below read") { if let index = articles.firstIndex(where: { $0.id == article.id }) { markRead(Array(articles.dropFirst(index + 1))) } }
                                 if let url = article.url.flatMap(URL.init(string:)), ["http", "https"].contains(url.scheme ?? "") { ShareLink(item: url); Link("Open original", destination: url) }
                             }
-                            .swipeActions(edge: .leading) { Button { store.change(article, kind: .read, value: article.unread) } label: { Label(article.unread ? "Read" : "Unread", systemImage: article.unread ? "envelope.open" : "envelope.badge") }.tint(AppAccent.color(accent)) }
-                            .swipeActions(edge: .trailing) { Button { store.change(article, kind: .star, value: !article.starred) } label: { Label(article.starred ? "Unstar" : "Star", systemImage: article.starred ? "star.slash" : "star") }.tint(.orange) }
+                            .articleSwipeActions(edge: .leading, action: leadingSwipe, allowsFullSwipe: fullSwipe) {
+                                swipeActionButton(leadingSwipe, article: article)
+                            }
+                            .articleSwipeActions(edge: .trailing, action: trailingSwipe, allowsFullSwipe: fullSwipe) {
+                                swipeActionButton(trailingSwipe, article: article)
+                            }
                     }
                 }.listStyle(.plain).themedScreen()
                 .accessibilityIdentifier("Article list")
@@ -408,13 +425,32 @@ struct ArticleList: View {
             .font(.system(size: 22))
         }
     }
+    @ViewBuilder private func swipeActionButton(_ action: ArticleSwipeAction, article: Article) -> some View {
+        Group {
+            switch action {
+            case .none: EmptyView()
+            case .read:
+                Button { store.change(article, kind: .read, value: article.unread) } label: {
+                    Label(article.unread ? "Mark read" : "Mark unread", systemImage: article.unread ? "envelope.open" : "envelope.badge")
+                }
+            case .star:
+                Button { store.change(article, kind: .star, value: !article.starred) } label: {
+                    Label(article.starred ? "Remove star" : "Star article", systemImage: article.starred ? "star.slash" : "star")
+                }
+            case .readLater:
+                Button { store.toggleSaved(article) } label: {
+                    Label(store.record(article.id).saved ? "Remove from read later" : "Save for later", systemImage: store.record(article.id).saved ? "bookmark.slash" : "bookmark")
+                }
+            }
+        }.tint(AppAccent.color(accent))
+    }
     @ViewBuilder private func articleLink(_ article: Article) -> some View {
         if selecting {
             Button { if selected.contains(article.id) { selected.remove(article.id) } else { selected.insert(article.id) } } label: {
                 HStack { Image(systemName: selected.contains(article.id) ? "checkmark.circle.fill" : "circle"); ArticleRow(article: article, feed: store.snapshot.feeds.first { $0.id == article.feedId }) }
-            }.buttonStyle(.plain)
+            }.buttonStyle(ArticleRowButtonStyle())
         } else {
-            Button { readerOrder = articles.map(\.id); path.append(article.id) } label: { ArticleRow(article: article, feed: store.snapshot.feeds.first { $0.id == article.feedId }).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain)
+            Button { readerOrder = articles.map(\.id); path.append(article.id) } label: { ArticleRow(article: article, feed: store.snapshot.feeds.first { $0.id == article.feedId }).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(ArticleRowButtonStyle())
         }
     }
     private func markDisplayedRead() { markRead(articles) }
@@ -450,6 +486,15 @@ struct ArticleList: View {
         .task { searchFocused = true }
     }
 }
+/// A horizontal drag with no swipe action must not activate the row on release.
+private struct ArticleRowButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 0) { configuration.label }
+            .contentShape(Rectangle())
+            .onTapGesture { configuration.trigger() }
+    }
+}
+
 struct ArticleRow: View {
     @EnvironmentObject private var store: NewsStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize

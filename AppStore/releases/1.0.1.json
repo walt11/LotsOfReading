@@ -1,0 +1,26 @@
+{
+  "version": "1.0.1",
+  "build": "12",
+  "appId": "6842618007",
+  "appStoreVersionId": "b5a4b5f7-e04a-4b3b-a80c-f0d22d33ac08",
+  "buildId": "98f740d9-c25b-4966-9478-7b290ee866ab",
+  "reviewSubmissionId": "1add441d-f1c9-4bf1-b024-864873c0794d",
+  "submittedAt": "2026-12-06T13:29:02.56Z",
+  "statusAtSubmission": "WAITING_FOR_REVIEW",
+  "releaseType": "AFTER_APPROVAL",
+  "territories": [
+    "USA"
+  ],
+  "priceUSD": "0.00",
+  "screenshots": {
+    "iPhone": 6,
+    "iPad": 6
+  },
+  "validation": [
+    "66 unit/API/store tests passed",
+    "Browser feed handoff and first-run/cancel UI tests passed on iPhone and iPad simulators",
+    "Final compact Add feed screen passed iPhone UI test",
+    "Signed Release archive and App Store upload succeeded",
+    "Apple build processing VALID"
+  ]
+}

@@ -6,7 +6,7 @@ A native SwiftUI RSS reader for iPhone and iPad (iOS 17+), with a standalone loc
 
 Choose an account type on the welcome screen:
 
-- **On this device:** choose Start reading. No server, username, or password is needed. Add RSS/Atom feed URLs, discover feeds from a website, or import OPML. Existing users can add the local account from Settings → account card → Add account.
+- **On this device:** choose Start reading. No server, username, or password is needed. Add RSS/Atom/JSON feed URLs, discover feeds from a website, or import OPML. Existing users can add the local account from Settings → account card → Add account.
 - **FreshRSS:** enable API access, set an API password in your FreshRSS profile, and enter the installation URL or full `/api/greader.php` address.
 - **Nextcloud News:** enable the News server app and enter the Nextcloud installation URL, username, and app password. Include any installation subfolder, not the News page URL.
 
@@ -19,6 +19,7 @@ The server connection requires HTTPS with a trusted certificate. Credentials use
 - A custom accent color picker, quick color choices, and reset to blue. Your accent applies to controls, back arrows, sidebar icons, unread markers, feed placeholders, and article links, and is saved independently of the theme.
 - Search at the top right; mark-read and options at the bottom right. Immediate bulk-read with a six-second Undo banner.
 - Selection-based bulk-read, mark above/below an article, and mark before a chosen date.
+- Configurable left and right article-list swipes in Settings → Article list → Swipe actions: read/unread, star/unstar, read later, or none. Optional full-swipe activation and a reset to the original right-to-read/left-to-star behavior. Changes apply immediately across all list layouts and persist across launches.
 - Full-article extraction on the device using Mozilla Readability and libxml2. Per-feed choice of feed text, full article, or original website.
 - Previous/next buttons, horizontal article swiping, keyboard navigation, reading-position restoration, Recently read, and Continue reading.
 - Read later, external saved webpages, and article tags.
@@ -28,9 +29,9 @@ The server connection requires HTTPS with a trusted certificate. Credentials use
 
 ## Subscriptions and accounts
 
-Add, rename, move, and unsubscribe from feeds. Rename/delete folders while preserving their feeds. FreshRSS creates a new folder by assigning a feed to it; Nextcloud can also create empty folders.
+Add, rename, move, and unsubscribe from feeds. Pasted `feed:` links and line-wrapped URLs are normalized without changing case-sensitive feed identifiers. Reeder shared-page links resolve to their advertised JSON feed. FreshRSS subscription failures include JSON-feed setup guidance; JSON format support on server accounts depends on the server version. Rename/delete folders while preserving their feeds. FreshRSS creates a new folder by assigning a feed to it; Nextcloud can also create empty folders.
 
-The local account supports the same reading, folder, read-later, favorite, tagging, and offline tools. It fetches RSS 2, RSS 1, and Atom directly from publishers, using ETag/Last-Modified conditional requests. Article IDs are stable per feed; refreshes preserve read status, favorites, and articles that have rolled out of the publisher's feed. One broken feed does not prevent the others from updating. Feed settings shows its last refresh error. Both HTTP and HTTPS publisher URLs are supported; authenticated server accounts still require HTTPS. Local subscriptions, articles, read state, and tags do not sync to other devices.
+The local account supports the same reading, folder, read-later, favorite, tagging, and offline tools. It fetches RSS 2, RSS 1, Atom, and JSON Feed 1/1.1 directly from publishers, using ETag/Last-Modified conditional requests. Article IDs are stable per feed; refreshes preserve read status, favorites, and articles that have rolled out of the publisher's feed. One broken feed does not prevent the others from updating. Feed settings shows its last refresh error. Both HTTP and HTTPS publisher URLs are supported; authenticated server accounts still require HTTPS. Local subscriptions, articles, read state, and tags do not sync to other devices.
 
 OPML import previews new subscriptions, skips duplicate URLs (local accounts also normalize URL host, default port, and fragment), preserves folders (nested folders use the innermost name), and reports partial failures. OPML export preserves subscription titles, addresses, and folders. Neither operation includes passwords, articles, read state, or tags.
 
@@ -44,10 +45,16 @@ FreshRSS refresh reconciles lightweight article ID/state lists and downloads onl
 
 Background refresh and selected-feed/topic notifications are opt-in. Notifications are generated for new matching articles discovered by a refresh of the active account. iOS controls background execution and delivery timing; this is not a push service. Server accounts depend on their server's feed crawling; the local account fetches publishers directly.
 
+## Feed links from other apps
+
+LotsOfReading registers the `feed:` URL scheme. A browser’s Allow/Open prompt can launch it with the feed address filled in. Choose an account and folder, then tap Add. If no account is set up, the link stays available while you create a local account or connect a server. Cancel leaves subscriptions unchanged.
+
+Explicit links can use `lotsofreading://subscribe?url=` followed by a percent-encoded HTTP/HTTPS feed address. Existing widget article links continue to work. iOS chooses the handler when multiple apps register `feed:`; LotsOfReading cannot override that choice.
+
 ## Widget and Safari extension
 
 - A configurable Home Screen widget shows recent headlines and counts for an account, feed, or folder. Tapping a story opens it in the correct account.
-- The share extension saves external webpages or discovers RSS/Atom feeds to subscribe to. Requests are queued in the App Group and imported the next time LotsOfReading opens with the chosen account.
+- The share extension saves external webpages or discovers RSS/Atom/JSON feeds to subscribe to. Requests are queued in the App Group and imported the next time LotsOfReading opens with the chosen account.
 - Both extensions require signing profiles supporting `group.net.jwalter.LotsOfReading` for the app and both extension targets.
 
 ## Practical limits

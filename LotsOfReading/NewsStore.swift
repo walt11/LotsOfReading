@@ -8,6 +8,8 @@ import SwiftUI
     @Published var demo = false
     @Published var accounts: [Account] = []
     @Published var openedArticleID: Int?
+    @Published var incomingFeed: IncomingFeedRequest?
+    @Published var incomingFeedError: String?
     @Published var downloadStatus: String?
     var shareImportOwner: String?
     private var downloadTask: Task<Void, Never>?
@@ -175,14 +177,18 @@ import SwiftUI
     }
     func addFeed(url: String, folder: Int) async throws {
         guard let account, !demo else { return }
-        if account.isLocal { try await addLocalFeed(url: url, folder: folder); return }
-        _ = try await NewsAPI(account: account).request("feeds", method: "POST", body: ["url": try Self.validFeedURL(url), "folderId": folder, "folderName": snapshot.folders.first { $0.id == folder }?.name ?? ""])
+        let token = generation
+        let address = try await FeedDiscovery.subscriptionURL(Self.validFeedURL(url), session: localClient.session).absoluteString
+        try Task.checkCancellation()
+        guard token == generation else { throw CancellationError() }
+        if account.isLocal { try await addLocalFeed(url: address, folder: folder); return }
+        guard !snapshot.feeds.contains(where: { LocalFeedClient.normalizedURL($0.url ?? "") == LocalFeedClient.normalizedURL(address) }) else { throw LocalFeedError.duplicate }
+        _ = try await NewsAPI(account: account).request("feeds", method: "POST", body: ["url": address, "folderId": folder, "folderName": snapshot.folders.first { $0.id == folder }?.name ?? ""])
         await sync()
     }
     nonisolated static func validFeedURL(_ value: String) throws -> String {
-        let value = value.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard let url = URL(string: value), ["https", "http"].contains(url.scheme ?? ""), url.host != nil, url.user == nil, url.password == nil else { throw NewsError.invalidFeed }
-        return value
+        guard let url = FeedAddress.url(value) else { throw NewsError.invalidFeed }
+        return url.absoluteString
     }
     func addFolder(name: String) async throws {
         guard let account, !demo else { return }

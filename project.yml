@@ -6,8 +6,8 @@ options:
 settings:
   base:
     SWIFT_VERSION: '5.0'
-    CURRENT_PROJECT_VERSION: '11'
-    MARKETING_VERSION: '1.0'
+    CURRENT_PROJECT_VERSION: '13'
+    MARKETING_VERSION: '1.0.1'
     TARGETED_DEVICE_FAMILY: '1,2'
     DEVELOPMENT_TEAM: 76BJCJ4Q7X
     CODE_SIGN_STYLE: Automatic
@@ -43,6 +43,9 @@ targets:
         CFBundleURLTypes:
           - CFBundleURLName: net.jwalter.LotsOfReading
             CFBundleURLSchemes: [lotsofreading]
+          - CFBundleURLName: net.jwalter.LotsOfReading.feeds
+            CFBundleTypeRole: Viewer
+            CFBundleURLSchemes: [feed]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: net.jwalter.LotsOfReading

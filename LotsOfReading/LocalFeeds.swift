@@ -23,7 +23,7 @@ enum LocalFeedError: LocalizedError {
     case invalidDocument, tooLarge, duplicate, invalidFolder, http(Int)
     var errorDescription: String? {
         switch self {
-        case .invalidDocument: return "This address did not return a valid RSS or Atom feed. Try Find feeds with the website address."
+        case .invalidDocument: return "This address did not return a valid RSS, Atom, or JSON feed. Try Find feeds with the website address."
         case .tooLarge: return "This feed is too large to download (maximum 8 MB)."
         case .duplicate: return "This feed is already in your subscriptions."
         case .invalidFolder: return "Choose an existing folder or enter a new folder name."
@@ -47,7 +47,7 @@ struct LocalFeedClient {
         guard let url = WebContent.validURL(feed.url) else { throw NewsError.invalidFeed }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.setValue("LotsOfReading/1.0 (RSS Reader)", forHTTPHeaderField: "User-Agent")
-        request.setValue("application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.1", forHTTPHeaderField: "Accept")
+        request.setValue("application/feed+json, application/json, application/atom+xml, application/rss+xml, application/xml, text/xml;q=0.9, */*;q=0.1", forHTTPHeaderField: "Accept")
         request.setValue(state?.etag, forHTTPHeaderField: "If-None-Match")
         request.setValue(state?.modified, forHTTPHeaderField: "If-Modified-Since")
         let (bytes, response) = try await session.bytes(for: request)
@@ -80,7 +80,7 @@ struct LocalFeedClient {
     }
 }
 
-/// Bounded XML parser for RSS 2, RSS 1 and Atom. Feed HTML is sanitized by the reader.
+/// Bounded parser for RSS 2, RSS 1, Atom, and JSON Feed 1/1.1. Feed HTML is sanitized by the reader.
 final class FeedParser: NSObject, XMLParserDelegate {
     private final class Node {
         let name: String
@@ -115,6 +115,7 @@ final class FeedParser: NSObject, XMLParserDelegate {
     private init(source: URL) { self.source = source }
     static func parse(_ data: Data, url: URL, feedID: Int) throws -> ParsedFeed {
         guard data.count <= 8_000_000 else { throw LocalFeedError.tooLarge }
+        if let document = JSONFeedFormat.document(data) { return parseJSON(document, url: url, feedID: feedID) }
         // Feed documents need no DTD. Reject it before XMLParser can expand entities,
         // including UTF-16/32 documents, whose ASCII delimiters contain zero bytes.
         guard Data(data.filter { $0 != 0 }).range(of: Data("<!DOCTYPE".utf8)) == nil else { throw LocalFeedError.invalidDocument }
@@ -152,6 +153,40 @@ final class FeedParser: NSObject, XMLParserDelegate {
         let iconNode = channel.child("icon") ?? channel.child("logo") ?? channel.child("image")?.child("url")
         let icon = iconNode.flatMap { $0.url($0.text) } ?? URL(string: "/favicon.ico", relativeTo: URL(string: website ?? url.absoluteString))?.absoluteURL.absoluteString
         return ParsedFeed(title: channel.value("title")?.plainText.nonempty ?? url.host ?? "Feed", icon: icon, articles: articles)
+    }
+    private static func parseJSON(_ document: [String: Any], url: URL, feedID: Int) -> ParsedFeed {
+        func address(_ value: Any?, base: URL) -> String? {
+            guard let value = value as? String, !value.isEmpty, let resolved = URL(string: value, relativeTo: base)?.absoluteURL else { return nil }
+            return WebContent.validURL(resolved.absoluteString)?.absoluteString
+        }
+        func authors(_ object: [String: Any]) -> String? {
+            let authors = object["authors"] as? [[String: Any]] ?? (object["author"] as? [String: Any]).map { [$0] } ?? []
+            return authors.compactMap { ($0["name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nonempty }.joined(separator: ", ").nonempty
+        }
+        let fallbackAuthor = authors(document)
+        var seen = Set<Int>(), articles: [Article] = []
+        for item in document["items"] as? [[String: Any]] ?? [] {
+            guard let identity = item["id"] as? String, !identity.isEmpty else { continue }
+            let html = (item["content_html"] as? String)?.nonempty
+            let text = item["content_text"] as? String
+            guard html != nil || text != nil else { continue }
+            let id = LocalFeedClient.key("\(feedID)|\(identity)")
+            guard seen.insert(id).inserted else { continue }
+            let link = address(item["url"], base: url) ?? address(item["external_url"], base: url)
+            let articleBase = link.flatMap(URL.init(string:)) ?? url
+            let body = html.map { resolveHTMLURLs($0, base: articleBase) } ?? "<p>" + escape(text ?? "").replacingOccurrences(of: "\n", with: "<br>") + "</p>"
+            let attachments = (item["attachments"] as? [[String: Any]] ?? []).filter { address($0["url"], base: articleBase) != nil && $0["mime_type"] is String }
+            let imageAttachment = attachments.first { ($0["mime_type"] as? String)?.lowercased().hasPrefix("image/") == true }
+            let image = address(item["image"], base: articleBase) ?? address(item["banner_image"], base: articleBase) ?? address(imageAttachment?["url"], base: articleBase)
+            articles.append(Article(id: id, feedId: feedID, title: (item["title"] as? String).map(escape), body: body,
+                url: link, author: authors(item) ?? fallbackAuthor,
+                pubDate: date(item["date_published"] as? String)?.timeIntervalSince1970 ?? date(item["date_modified"] as? String)?.timeIntervalSince1970,
+                mediaThumbnail: image, enclosureLink: address(attachments.first?["url"], base: articleBase),
+                enclosureMime: attachments.first?["mime_type"] as? String, unread: true, starred: false))
+        }
+        let website = address(document["home_page_url"], base: url).flatMap(URL.init(string:)) ?? url
+        let icon = address(document["favicon"], base: url) ?? address(document["icon"], base: url) ?? URL(string: "/favicon.ico", relativeTo: website)?.absoluteURL.absoluteString
+        return ParsedFeed(title: (document["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).nonempty ?? url.host ?? "Feed", icon: icon, articles: articles)
     }
     func parser(_ parser: XMLParser, didStartElement elementName: String, namespaceURI: String?, qualifiedName qName: String?, attributes attributeDict: [String: String]) {
         count += 1

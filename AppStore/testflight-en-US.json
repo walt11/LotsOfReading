@@ -1,4 +1,4 @@
 {
   "feedbackEmail": "LotsOfReading@jwalter.net",
-  "whatsNew": "Please test local RSS/Atom subscriptions, FreshRSS and Nextcloud News sync, OPML import/export, offline reading, and the iPhone/iPad layouts. Check the floating reading controls, five themes, live theme changes, custom accent colors, and navigation icons. This build also removes audio playback, highlights, and notes. Send feedback through TestFlight or LotsOfReading@jwalter.net."
+  "whatsNew": "Test browser feed: links opening the prefilled Add feed screen, choosing an account, first-run setup, and cancellation. Check Reeder shared-page links, JSON Feed subscriptions in an On this device library, and FreshRSS subscription errors. Verify existing RSS/Atom reading and sync still work. Send feedback through TestFlight or LotsOfReading@jwalter.net."
 }

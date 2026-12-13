@@ -11,6 +11,11 @@ final class LocalFeedFixture: URLProtocol {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        if request.url?.absoluteString == "https://feeds.example.test/shared.json" {
+            let json = #"{"version":"https://jsonfeed.org/version/1.1","title":"Shared highlights","items":[{"id":"shared-one","title":"An article from a shared feed","content_html":"<h2>Shared articles, in your reader</h2><p>Your subscriptions can start from a link in another app.</p>","date_published":"2026-12-06T10:00:00Z"}]}"#
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": "application/feed+json"])!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: Data(json.utf8)); client?.urlProtocolDidFinishLoading(self); return
+        }
         guard request.url?.absoluteString == "https://feeds.example.test/rss" else {
             client?.urlProtocol(self, didFailWithError: URLError(.badURL)); return
         }

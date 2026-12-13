@@ -23,6 +23,58 @@ enum ArticleLayout: String, CaseIterable, Identifiable {
     }
 }
 
+enum ArticleSwipeAction: String, CaseIterable, Identifiable {
+    case none, read, star, readLater
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .none: return "None"
+        case .read: return "Read / unread"
+        case .star: return "Star / unstar"
+        case .readLater: return "Read later"
+        }
+    }
+}
+
+extension View {
+    @ViewBuilder func articleSwipeActions<Actions: View>(edge: HorizontalEdge, action: ArticleSwipeAction,
+                                                        allowsFullSwipe: Bool, @ViewBuilder content: () -> Actions) -> some View {
+        // Disabled directions should not install a native swipe interaction.
+        if action == .none { self }
+        else { swipeActions(edge: edge, allowsFullSwipe: allowsFullSwipe, content: content) }
+    }
+}
+
+struct SwipeActionsSettingsView: View {
+    @AppStorage("articleSwipeLeft") private var left = ArticleSwipeAction.star
+    @AppStorage("articleSwipeRight") private var right = ArticleSwipeAction.read
+    @AppStorage("articleSwipeFull") private var fullSwipe = true
+    var body: some View {
+        Form {
+            Section {
+                Picker("Swipe left", selection: $left) {
+                    ForEach(ArticleSwipeAction.allCases) { Text($0.title).tag($0) }
+                }.accessibilityIdentifier("Swipe left action")
+                Picker("Swipe right", selection: $right) {
+                    ForEach(ArticleSwipeAction.allCases) { Text($0.title).tag($0) }
+                }.accessibilityIdentifier("Swipe right action")
+            } footer: {
+                Text("Choose an action for each swipe direction in the article list. Choose None to turn off that direction.")
+            }.themedRows()
+            Section {
+                Toggle("Perform on full swipe", isOn: $fullSwipe)
+                    .disabled(left == .none && right == .none)
+            } footer: {
+                Text("When on, a full swipe performs the action immediately. When off, swipe to reveal the button, then tap it.")
+            }.themedRows()
+            Section {
+                Button("Reset swipe actions") { left = .star; right = .read; fullSwipe = true }
+                    .disabled(left == .star && right == .read && fullSwipe)
+            }.themedRows()
+        }.themedScreen().navigationTitle("Swipe actions").navigationBarTitleDisplayMode(.inline)
+    }
+}
+
 struct LayoutPicker: View {
     @AppStorage("articleLayout") private var layout = ArticleLayout.detailedThumbnail.rawValue
     var body: some View {

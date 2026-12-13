@@ -34,7 +34,7 @@ struct SettingsView: View {
                     NavigationLink { NotificationSettingsView().accentedBackNavigation() } label: { SettingLabel("Notifications", icon: "bell") }
                 }.themedRows()
                 Section {
-                    Text("LotsOfReading\nAn independent RSS and Atom reader, with FreshRSS and Nextcloud News sync.").font(.footnote).foregroundStyle(.secondary)
+                    Text("LotsOfReading\nAn independent RSS, Atom, and JSON feed reader, with FreshRSS and Nextcloud News sync.").font(.footnote).foregroundStyle(.secondary)
                     Link(destination: URL(string: "https://walt11.github.io/LotsOfReading/support/")!) {
                         SettingLabel("Support", icon: "questionmark.circle")
                     }
@@ -103,7 +103,12 @@ struct AppearanceSettingsView: View {
         Form {
             Section { LayoutPicker(); Picker("Preview lines", selection: $previewLines) { ForEach(0...4, id: \.self) { Text($0 == 0 ? "None" : "\($0)").tag($0) } } } footer: { Text("Preview lines apply to detailed and card layouts.") }.themedRows()
             Section { Toggle("Show article date", isOn: $showDate); Toggle("Oldest articles first", isOn: $oldestFirst) }.themedRows()
-        }.themedScreen().navigationTitle("Article list")
+            Section {
+                NavigationLink { SwipeActionsSettingsView().accentedBackNavigation() } label: {
+                    SettingLabel("Swipe actions", icon: "hand.draw")
+                }
+            }.themedRows()
+        }.themedScreen().navigationTitle("Article list").navigationBarTitleDisplayMode(.inline)
     }
 }
 struct ReadingSettingsView: View {
@@ -274,7 +279,13 @@ struct NotificationSettingsView: View {
 struct AddSubscriptionView: View {
     @EnvironmentObject private var store: NewsStore
     @Environment(\.dismiss) private var dismiss
-    @State private var value = ""
+    @State private var value: String
+    private let onFinish: (() -> Void)?
+    private let onAddressChange: ((String) -> Void)?
+    init(initialURL: String = "", onFinish: (() -> Void)? = nil, onAddressChange: ((String) -> Void)? = nil) {
+        _value = State(initialValue: initialURL); self.onFinish = onFinish; self.onAddressChange = onAddressChange
+    }
+    private func finish() { if let onFinish { onFinish() } else { dismiss() } }
     @State private var folder = 0
     @State private var busy = false
     @State private var error: String?
@@ -283,17 +294,30 @@ struct AddSubscriptionView: View {
     var body: some View {
         NavigationStack {
             Form {
+                if onFinish != nil {
+                    Section("Add to account") {
+                        if store.accounts.count > 1 {
+                            Picker("Account", selection: Binding(get: { store.account?.id ?? "" }, set: { id in
+                                if let account = store.accounts.first(where: { $0.id == id }), account.id != store.account?.id { store.switchAccount(account) }
+                            })) {
+                                ForEach(store.accounts, id: \.id) { account in
+                                    Text(account.subscriptionLabel).tag(account.id)
+                                }
+                            }
+                        } else if let account = store.account { Text(account.subscriptionLabel) }
+                    }.themedRows()
+                }
                 Section { TextField("Feed or website URL", text: $value).textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                     Button("Find feeds") { busy = true; error = nil; Task { do { candidates = try await FeedDiscovery.discover(value); selectedURL = candidates.first?.url.absoluteString ?? "" } catch { self.error = error.localizedDescription }; busy = false } }.disabled(value.isEmpty)
                 }.themedRows()
                 if !candidates.isEmpty { Section("Available feeds") { Picker("Feed", selection: $selectedURL) { ForEach(candidates) { Text($0.title).tag($0.url.absoluteString) } } }.themedRows() }
                 Section { Picker("Folder", selection: $folder) { Text("No folder").tag(0); ForEach(store.snapshot.folders) { Text($0.name).tag($0.id) } } }.themedRows()
                 if let error { Section { Text(error).foregroundStyle(.red) }.themedRows() }
-            }.disabled(busy).themedScreen().navigationTitle("Add feed")
+            }.disabled(busy).themedScreen().navigationTitle("Add feed").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() }.disabled(busy) }
-                ToolbarItem(placement: .confirmationAction) { Button { busy = true; Task { do { try await store.addFeed(url: selectedURL.isEmpty ? value : selectedURL, folder: folder); dismiss() } catch { self.error = error.localizedDescription }; busy = false } } label: { if busy { ProgressView() } else { Text("Add") } }.disabled(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy || store.demo) }
-            }.onChange(of: value) { _, _ in candidates = []; selectedURL = "" }
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { finish() }.disabled(busy) }
+                ToolbarItem(placement: .confirmationAction) { Button { busy = true; Task { do { try await store.addFeed(url: selectedURL.isEmpty ? value : selectedURL, folder: folder); finish() } catch { self.error = error.localizedDescription }; busy = false } } label: { if busy { ProgressView() } else { Text("Add") } }.disabled(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy || store.demo) }
+            }.onChange(of: value) { _, _ in candidates = []; selectedURL = ""; onAddressChange?(value) }
         }
     }
 }

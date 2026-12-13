@@ -257,12 +257,18 @@ actor FreshAPI {
             endpoint = method == "DELETE" ? "disable-tag" : "rename-tag"
             if method != "DELETE" { fields["dest"] = "user/-/label/" + (body?["name"] as? String ?? "") }
         } else if route == "feeds" {
-            endpoint = "subscription/edit"; fields["ac"] = "subscribe"; fields["s"] = "feed/" + (body?["url"] as? String ?? "")
+            endpoint = "subscription/edit"; fields["ac"] = "subscribe"
+            guard let url = FeedAddress.url(body?["url"] as? String ?? "") else { throw NewsError.invalidFeed }
+            fields["s"] = "feed/" + url.absoluteString
             if let name = body?["folderName"] as? String, !name.isEmpty { fields["a"] = "user/-/label/" + name }
         } else {
             throw NewsError.unsupportedFolderCreation
         }
-        let data = try await call("reader/api/0/" + endpoint, auth: auth, fields: fields)
+        let data: Data
+        do { data = try await call("reader/api/0/" + endpoint, auth: auth, fields: fields) }
+        catch NewsError.status(400) where route == "feeds" && method == "POST" {
+            throw NewsError.subscriptionRejected(jsonFeed: FeedAddress.url(body?["url"] as? String ?? "")?.pathExtension.lowercased() == "json")
+        }
         guard String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) == "OK" else { throw NewsError.badResponse }
         return data
     }
